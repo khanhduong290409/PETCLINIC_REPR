@@ -89,7 +89,8 @@ export default function CartDrawer() {
                         <span className="w-8 text-center font-semibold">{item.quantity}</span>
                         <button
                           onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
-                          className="p-1 hover:bg-gray-100 transition"
+                          disabled={item.quantity >= item.product.stock}
+                          className="p-1 hover:bg-gray-100 transition disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                           aria-label="Tăng số lượng"
                         >
                           <Plus size={16} />
@@ -105,6 +106,13 @@ export default function CartDrawer() {
                         <Trash2 size={18} />
                       </button>
                     </div>
+
+                    {/* Đã chọn hết số còn trong kho */}
+                    {item.quantity >= item.product.stock && (
+                      <p className="text-xs text-amber-600 mt-1">
+                        Chỉ còn {item.product.stock} sản phẩm trong kho
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}

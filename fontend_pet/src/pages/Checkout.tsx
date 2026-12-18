@@ -105,7 +105,7 @@ export default function Checkout() {
       });
 
       if (paymentMethod === 'BANKING') {
-        // Tạo QR PayOS rồi hiển thị modal, chưa xóa giỏ hàng
+        // Tạo mã VietQR (SePay xác nhận thanh toán) rồi hiển thị modal
         const paymentLink = await paymentApi.createPaymentLink(order.id);
         clearCart();
         setQrModal({
@@ -338,7 +338,7 @@ export default function Checkout() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-gray-800">Chuyển khoản ngân hàng</p>
-                      <p className="text-xs text-gray-500 mt-0.5">Quét QR PayOS, chuyển khoản nhanh</p>
+                      <p className="text-xs text-gray-500 mt-0.5">Quét mã VietQR, tự xác nhận khi nhận tiền</p>
                     </div>
                     {paymentMethod === 'BANKING' && (
                       <CheckCircle size={20} className="text-sky-500 shrink-0" />
