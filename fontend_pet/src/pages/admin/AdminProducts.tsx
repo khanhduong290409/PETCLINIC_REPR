@@ -86,6 +86,8 @@ export default function AdminProducts({ mode = 'shop', readOnly = false }: Admin
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
+  // Cờ chặn bấm 2 lần: ref đổi ngay lập tức, không phải chờ React vẽ lại như state
+  const savingRef = useRef(false);
 
   // State cho upload ảnh
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -225,6 +227,9 @@ export default function AdminProducts({ mode = 'shop', readOnly = false }: Admin
   //còn nếu trùng field trong pre thì tức là gán đúng value cho field đó
 
   const handleSave = async () => {
+    // Đang lưu thì bỏ qua lần bấm thêm (tránh tạo 2 sản phẩm khi bấm nhanh 2 lần)
+    if (savingRef.current) return;
+
     if (!form.name.trim() || !form.price || !form.category.trim()) {
       showToast('Vui lòng điền đủ tên, giá và danh mục', 'error');
       return;
@@ -235,6 +240,10 @@ export default function AdminProducts({ mode = 'shop', readOnly = false }: Admin
       return;
     }
 
+    // Khóa nút ngay từ đầu, trước cả bước upload ảnh (bước này có thể mất vài giây)
+    savingRef.current = true;
+    setSaving(true);
+
     // Upload ảnh mới nếu có chọn file, không thì giữ ảnh cũ
     let imageUrl = currentImageUrl;
     if (selectedFile) {
@@ -242,6 +251,7 @@ export default function AdminProducts({ mode = 'shop', readOnly = false }: Admin
         imageUrl = await productApi.uploadImage(selectedFile);
       } catch {
         showToast('Upload ảnh thất bại, thử lại', 'error');
+        savingRef.current = false;
         setSaving(false);
         return;
       }
@@ -261,7 +271,6 @@ export default function AdminProducts({ mode = 'shop', readOnly = false }: Admin
     };
 
     try {
-      setSaving(true);
       if (editProduct) {
         const updated = await productApi.update(editProduct.id, payload);
         setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -275,6 +284,7 @@ export default function AdminProducts({ mode = 'shop', readOnly = false }: Admin
     } catch {
       showToast('Lưu thất bại, thử lại', 'error');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

@@ -58,6 +58,8 @@ export default function AdminServices() {
   const [editService, setEditService] = useState<PetServiceData | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
+  // Cờ chặn bấm 2 lần: ref đổi ngay lập tức, không phải chờ React vẽ lại như state
+  const savingRef = useRef(false);
 
   // Upload ảnh — giống AdminProducts
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -167,11 +169,15 @@ DOM quy định input.value luôn là string — không chấp nhận null:
   };
 
   const handleSave = async () => {
+    // Đang lưu thì bỏ qua lần bấm thêm (tránh tạo 2 dịch vụ khi bấm nhanh 2 lần)
+    if (savingRef.current) return;
+
     if (!form.title.trim() || !form.price || !form.duration || !form.category.trim()) {
       showToast('Vui lòng điền đủ tên, giá, thời gian và danh mục', 'error');
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
 
     // Upload ảnh lên Cloudinary nếu có file mới, không thì giữ ảnh cũ
@@ -181,6 +187,7 @@ DOM quy định input.value luôn là string — không chấp nhận null:
         imageUrl = await adminApi.uploadServiceImage(selectedFile);
       } catch {
         showToast('Upload ảnh thất bại, thử lại', 'error');
+        savingRef.current = false;
         setSaving(false);
         return;
       }
@@ -209,6 +216,7 @@ DOM quy định input.value luôn là string — không chấp nhận null:
     } catch {
       showToast('Lưu thất bại, thử lại', 'error');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
