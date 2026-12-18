@@ -54,6 +54,11 @@ public class CartService {
         return mapToCartResponse(cart);
     }
 
+    // Câu báo vượt tồn kho, hiện thẳng cho khách (không chứa chữ "not found" để giữ mã lỗi 400)
+    private String buildNotEnoughStockMessage(Product product) {
+        return "\"" + product.getName() + "\" chỉ còn " + product.getStock() + " sản phẩm trong kho";
+    }
+
     // Thêm sản phẩm vào giỏ hàng
     @Transactional
     public CartResponse addItemToCart(Long userId, Long productId, Integer quantity) {
@@ -64,15 +69,19 @@ public class CartService {
             throw new RuntimeException("Thuốc \"" + product.getName() + "\" cần bác sĩ kê đơn, không bán online");
         }
 
-        // Kiểm tra stock
-        if (product.getStock() < quantity) {
-            throw new RuntimeException("Not enough stock for product: " + product.getName());
-        }
-
         // Kiểm tra đã có sản phẩm này chưa
         CartItem existingItem = cartItemRepository
             .findByCartIdAndProductId(cart.getId(), productId)
             .orElse(null);
+
+        // Kiểm tra stock: tính cả số lượng đã có sẵn trong giỏ
+        int quantityAlreadyInCart = 0;
+        if (existingItem != null) {
+            quantityAlreadyInCart = existingItem.getQuantity();
+        }
+        if (product.getStock() < quantityAlreadyInCart + quantity) {
+            throw new RuntimeException(buildNotEnoughStockMessage(product));
+        }
 
         if (existingItem != null) {
             // Đã có → Tăng số lượng
@@ -108,7 +117,7 @@ public class CartService {
 
         // Kiểm tra stock
         if (item.getProduct().getStock() < quantity) {
-            throw new RuntimeException("Not enough stock");
+            throw new RuntimeException(buildNotEnoughStockMessage(item.getProduct()));
         }
 
         item.setQuantity(quantity);
