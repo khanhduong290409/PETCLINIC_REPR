@@ -31,6 +31,10 @@ public class JwtUtils {
         if (user.getPhone() != null) {
             phone = user.getPhone();
         }
+        String avatarUrl = "";
+        if (user.getAvatarUrl() != null) {
+            avatarUrl = user.getAvatarUrl();
+        }
 
         return Jwts.builder()//header(chứa dạng mã hoá) và payload chỉ chuyển sang base64 còn lại signature thì được mã hoá bằng secret key
                 .subject(user.getEmail())
@@ -38,6 +42,7 @@ public class JwtUtils {
                 .claim("role", user.getRole().name())
                 .claim("fullName", user.getFullName())
                 .claim("phone", phone)
+                .claim("avatarUrl", avatarUrl)
                 .issuedAt(new Date())//ngày tạo token
                 .expiration(new Date(System.currentTimeMillis() + expiration))//ngày hết hạn
                 .signWith(getKey())//dùng secret key để mã hoá
@@ -70,6 +75,12 @@ Jws<Claims>
 
     public String extractRole(String token) {
         return extractClaims(token).get("role", String.class);
+    }
+
+    // Lấy userId từ header "Authorization: Bearer <token>" — controller dùng thay cho userId trên URL/body (không đáng tin)
+    public Long extractUserIdFromHeader(String authHeader) {
+        String token = authHeader.substring(7); // bỏ "Bearer "
+        return extractClaims(token).get("userId", Long.class);
     }
 
     public boolean isTokenValid(String token) {

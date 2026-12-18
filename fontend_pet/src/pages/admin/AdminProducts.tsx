@@ -25,19 +25,19 @@ import {
 import { productApi } from '../../api/productApi';
 import { useToast } from '../../contexts/ToastContext';
 import type { Product } from '../../types';
+import {
+  CATEGORY_MEDICINE,
+  CATEGORY_PRESCRIPTION,
+  getCategoryName,
+  isMedicineCategory,
+} from '../../utils/category';
 
-// Danh mục gợi ý — admin vẫn có thể gõ tùy ý
-const CATEGORY_SUGGESTIONS = ['food', 'accessories', 'grooming', 'medicine', 'toys'];
+// Danh mục sản phẩm cửa hàng (không gồm thuốc)
+const CATEGORY_SUGGESTIONS = ['food', 'accessories', 'grooming', 'toys'];
 
-const CATEGORY_LABEL: Record<string, string> = {
-  food: 'Thức ăn',
-  accessories: 'Phụ kiện',
-  grooming: 'Làm đẹp',
-  medicine: 'Y tế',
-  toys: 'Đồ chơi',
-};
-
-const getCategoryLabel = (cat: string) => CATEGORY_LABEL[cat] ?? cat;
+// Mẫu mô tả thuốc: thông tin chi tiết của thuốc ghi hết vào mô tả
+const MEDICINE_DESCRIPTION_TEMPLATE =
+  'Dùng cho: chó / mèo\nCân nặng: ... kg\nHoạt chất: ...\nLiều dùng: ...\nCách dùng: ...\nLưu ý: ...';
 
 // Form rỗng để reset
 const emptyForm = {
@@ -57,8 +57,22 @@ type FormData = typeof emptyForm;
 
 const PAGE_SIZE = 10;
 
-export default function AdminProducts() {
+// Màu nhãn tồn kho: hết hàng đỏ, sắp hết (≤ 5) vàng, còn hàng xanh
+function getStockBadgeClass(stock: number): string {
+  if (stock === 0) return 'bg-rose-100 text-rose-700 ring-1 ring-rose-200';
+  if (stock <= 5) return 'bg-amber-100 text-amber-700 ring-1 ring-amber-200';
+  return 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200';
+}
+
+interface AdminProductsProps {
+  mode?: 'shop' | 'medicine'; // 'shop': sản phẩm cửa hàng (loại trừ thuốc) — 'medicine': chỉ danh mục thuốc
+  readOnly?: boolean;         // bác sĩ chỉ xem (tên, giá, tồn kho) — ẩn thêm / sửa / xóa
+}
+
+export default function AdminProducts({ mode = 'shop', readOnly = false }: AdminProductsProps) {
   const { showToast } = useToast();
+  const isMedicine = mode === 'medicine';
+  const itemLabel = isMedicine ? 'thuốc' : 'sản phẩm';
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,10 +107,12 @@ export default function AdminProducts() {
   const loadProducts = async () => {
     try {
       setLoading(true);
-      const data = await productApi.getAll();
+      const all = await productApi.getAll();
+      // Trang thuốc: cả thuốc bán tự do lẫn thuốc kê đơn — trang sản phẩm: loại hết thuốc
+      const data = all.filter((p) => isMedicineCategory(p.category) === isMedicine);
       setProducts(data.sort((a, b) => a.id - b.id));
     } catch {
-      showToast('Không thể tải danh sách sản phẩm', 'error');
+      showToast(`Không thể tải danh sách ${itemLabel}`, 'error');
     } finally {
       setLoading(false);
     }
@@ -167,7 +183,7 @@ export default function AdminProducts() {
   // --- Modal add/edit ---
   const openAdd = () => {
     setEditProduct(null);
-    setForm(emptyForm);
+    setForm(isMedicine ? { ...emptyForm, category: CATEGORY_MEDICINE } : emptyForm);
     setSelectedFile(null);
     setPreviewUrl('');
     setCurrentImageUrl('');
@@ -202,7 +218,7 @@ export default function AdminProducts() {
     setCurrentImageUrl('');
   };
 
-  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   }; // trong trường hợp target.name là 1 field khác hoàn toàn với các field trong prev thì xem như là thêm 1 field mới
   // nó như là cú pháp khi thêm 1 phần tử trong array
@@ -211,6 +227,11 @@ export default function AdminProducts() {
   const handleSave = async () => {
     if (!form.name.trim() || !form.price || !form.category.trim()) {
       showToast('Vui lòng điền đủ tên, giá và danh mục', 'error');
+      return;
+    }
+    // Sản phẩm cửa hàng không được gõ category thuốc — nếu không sẽ "biến mất" khỏi trang này
+    if (!isMedicine && isMedicineCategory(form.category.trim())) {
+      showToast('Thuốc vui lòng thêm ở trang Danh mục thuốc', 'error');
       return;
     }
 
@@ -244,11 +265,11 @@ export default function AdminProducts() {
       if (editProduct) {
         const updated = await productApi.update(editProduct.id, payload);
         setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-        showToast('Cập nhật sản phẩm thành công');
+        showToast(`Cập nhật ${itemLabel} thành công`);
       } else {
         const created = await productApi.create(payload);
         setProducts((prev) => [...prev, created].sort((a, b) => a.id - b.id));
-        showToast('Thêm sản phẩm thành công');
+        showToast(`Thêm ${itemLabel} thành công`);
       }
       closeModal();
     } catch {
@@ -317,19 +338,21 @@ export default function AdminProducts() {
             <Package size={20} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Quản lý sản phẩm</h1>
+            <h1 className="text-2xl font-bold text-gray-800">{isMedicine ? 'Danh mục thuốc' : 'Quản lý sản phẩm'}</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Hiển thị <span className="font-semibold text-gray-700">{filtered.length}</span>/<span className="font-semibold text-gray-700">{products.length}</span> sản phẩm
+              Hiển thị <span className="font-semibold text-gray-700">{filtered.length}</span>/<span className="font-semibold text-gray-700">{products.length}</span> {itemLabel}
             </p>
           </div>
         </div>
-        <button
-          onClick={openAdd}
-          className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm hover:shadow-md"
-        >
-          <Plus size={16} />
-          Thêm sản phẩm
-        </button>
+        {!readOnly && (
+          <button
+            onClick={openAdd}
+            className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm hover:shadow-md"
+          >
+            <Plus size={16} />
+            {isMedicine ? 'Thêm thuốc' : 'Thêm sản phẩm'}
+          </button>
+        )}
       </div>
 
       {/* Toolbar: search + filters */}
@@ -352,6 +375,7 @@ export default function AdminProducts() {
         </div>
 
         {/* Lọc theo danh mục */}
+        {/* Trang thuốc: 2 lựa chọn Thuốc & Y tế (bán tự do) / Thuốc kê đơn */}
         {categories.length > 0 && (
           <div>
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
@@ -368,7 +392,7 @@ export default function AdminProducts() {
                 <FilterPill
                   key={cat}
                   active={filterCategory === cat}
-                  label={getCategoryLabel(cat)}
+                  label={getCategoryName(cat)}
                   count={products.filter((p) => p.category === cat).length}
                   onClick={() => setFilterCategory(cat)}
                 />
@@ -432,7 +456,7 @@ export default function AdminProducts() {
                   <th className="px-4 py-3 font-bold">Thương hiệu</th>
                   <th className="px-4 py-3 font-bold text-right">Giá</th>
                   <th className="px-4 py-3 font-bold text-center">Tồn kho</th>
-                  <th className="px-4 py-3 font-bold text-center w-28">Hành động</th>
+                  {!readOnly && <th className="px-4 py-3 font-bold text-center w-28">Hành động</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -462,10 +486,17 @@ export default function AdminProducts() {
 
                     {/* Danh mục */}
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky-50 ring-1 ring-sky-100 text-sky-700 rounded-md px-2 py-0.5">
-                        <Tag size={10} />
-                        {getCategoryLabel(p.category)}
-                      </span>
+                      {p.category === CATEGORY_PRESCRIPTION ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold bg-rose-50 ring-1 ring-rose-100 text-rose-700 rounded-md px-2 py-0.5">
+                          <Tag size={10} />
+                          {getCategoryName(p.category)}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold bg-sky-50 ring-1 ring-sky-100 text-sky-700 rounded-md px-2 py-0.5">
+                          <Tag size={10} />
+                          {getCategoryName(p.category)}
+                        </span>
+                      )}
                     </td>
 
                     {/* Thương hiệu */}
@@ -478,7 +509,13 @@ export default function AdminProducts() {
 
                     {/* Tồn kho — inline edit */}
                     <td className="px-4 py-3 text-center">
-                      {stockEdit?.id === p.id ? (
+                      {readOnly && (
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${getStockBadgeClass(p.stock)}`}>
+                          {p.stock === 0 && <AlertTriangle size={10} />}
+                          {p.stock}
+                        </span>
+                      )}
+                      {!readOnly && stockEdit?.id === p.id && (
                         <div className="inline-flex items-center gap-1 bg-white ring-1 ring-sky-300 rounded-lg p-0.5">
                           <input
                             type="number"
@@ -507,16 +544,11 @@ export default function AdminProducts() {
                             <X size={13} />
                           </button>
                         </div>
-                      ) : (
+                      )}
+                      {!readOnly && stockEdit?.id !== p.id && (
                         <button
                           onClick={() => setStockEdit({ id: p.id, value: String(p.stock) })}
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold cursor-pointer hover:scale-105 transition ${
-                            p.stock === 0
-                              ? 'bg-rose-100 text-rose-700 ring-1 ring-rose-200'
-                              : p.stock <= 5
-                              ? 'bg-amber-100 text-amber-700 ring-1 ring-amber-200'
-                              : 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200'
-                          }`}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold cursor-pointer hover:scale-105 transition ${getStockBadgeClass(p.stock)}`}
                           title="Click để sửa tồn kho"
                         >
                           {p.stock === 0 && <AlertTriangle size={10} />}
@@ -526,24 +558,26 @@ export default function AdminProducts() {
                     </td>
 
                     {/* Hành động */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          onClick={() => openEdit(p)}
-                          className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition"
-                          title="Sửa"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          onClick={() => setDeleteId(p.id)}
-                          className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition"
-                          title="Xóa"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
+                    {!readOnly && (
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => openEdit(p)}
+                            className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition"
+                            title="Sửa"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            onClick={() => setDeleteId(p.id)}
+                            className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition"
+                            title="Xóa"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -653,22 +687,35 @@ export default function AdminProducts() {
                   label="Danh mục"
                   required
                 >
-                  <input
-                    name="category"
-                    value={form.category}
-                    onChange={handleFormChange}
-                    list="category-suggestions"
-                    placeholder="food, accessories..."
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                  />
-                  <datalist id="category-suggestions">
-                    {CATEGORY_SUGGESTIONS.map((c) => (
-                      <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
-                    ))}
-                  </datalist>
+                  {isMedicine ? (
+                    <select
+                      name="category"
+                      value={form.category}
+                      onChange={handleFormChange}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    >
+                      <option value={CATEGORY_MEDICINE}>Bán tự do (khách mua online)</option>
+                      <option value={CATEGORY_PRESCRIPTION}>Kê đơn (chỉ bác sĩ kê)</option>
+                    </select>
+                  ) : (
+                    <select
+                      name="category"
+                      value={form.category}
+                      onChange={handleFormChange}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    >
+                      <option value="">-- Chọn danh mục --</option>
+                      {CATEGORY_SUGGESTIONS.map((c) => (
+                        <option key={c} value={c}>{getCategoryName(c)}</option>
+                      ))}
+                      {/* Sản phẩm cũ có danh mục ngoài danh sách chuẩn: vẫn hiện để lưu lại không bị mất */}
+                      {form.category !== '' && !CATEGORY_SUGGESTIONS.includes(form.category) && (
+                        <option value={form.category}>{getCategoryName(form.category)}</option>
+                      )}
+                    </select>
+                  )}
                 </FormField>
               </div>
-              {/* datalist cho phep input vừa được gõ tự do vừa được gợi ý thả xuống để chọn */}
 
               {/* Tồn kho + Thương hiệu */}
               <div className="grid grid-cols-2 gap-3">
@@ -752,13 +799,30 @@ export default function AdminProducts() {
                   name="description"
                   value={form.description}
                   onChange={handleFormChange}
-                  rows={3}
-                  placeholder="Mô tả chi tiết sản phẩm..."
+                  rows={isMedicine ? 7 : 3}
+                  placeholder={isMedicine ? MEDICINE_DESCRIPTION_TEMPLATE : 'Mô tả chi tiết sản phẩm...'}
                   className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 resize-none"
                 />
+                {isMedicine && (
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <p className="text-[11px] text-gray-500">
+                      Ghi khoảng cân nặng vào tên, ví dụ "Nhỏ gáy X chó 10–20 kg (tuýp 1 ml)"
+                    </p>
+                    {form.description.trim() === '' && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, description: MEDICINE_DESCRIPTION_TEMPLATE }))}
+                        className="text-xs font-semibold text-sky-600 hover:underline shrink-0"
+                      >
+                        Dùng mẫu
+                      </button>
+                    )}
+                  </div>
+                )}
               </FormField>
 
-              {/* Cân nặng + Thể tích + Chất liệu */}
+              {/* Cân nặng + Thể tích + Chất liệu — chỉ cho sản phẩm cửa hàng (thuốc ghi trong mô tả) */}
+              {!isMedicine && (
               <div className="grid grid-cols-3 gap-3">
                 <FormField icon={<Weight size={13} className="text-gray-500" />} label="Cân nặng">
                   <input
@@ -788,6 +852,7 @@ export default function AdminProducts() {
                   />
                 </FormField>
               </div>
+              )}
             </div>
 
             {/* Footer modal */}

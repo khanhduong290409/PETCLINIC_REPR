@@ -2,7 +2,7 @@
 
 Dữ liệu thật, không do project này sinh ra.
 
-> ⚠️ **Từ 2026-10-18 (QĐ-16): `dogfinal3.csv` không còn dùng để train.** Giảng viên đánh giá nguồn này không chính thống. Dữ liệu train hiện tại là `../cleaned_animal_disease_prediction.csv` — xem mục cuối file. `dogfinal3` chỉ còn cho chương khảo sát của báo cáo và để chạy lại số liệu R1 cũ.
+> ⚠️ **Từ 2026-10-18 (QĐ-16): `dogfinal3.csv` không còn dùng để train.** Giảng viên đánh giá nguồn này không chính thống. Dữ liệu train hiện tại là `../cleaned_animal_disease_prediction.csv` — xem mục cuối file. `dogfinal3` chỉ còn làm bằng chứng cho chương khảo sát (Bảng 3 của tiểu luận); kết quả lần thử lưu ở `../../reports/R1_results.md`. Script đọc và bảng ánh xạ của nó đã xóa (2026-12-17).
 
 ---
 
@@ -33,9 +33,6 @@ Dữ liệu thật, không do project này sinh ra.
 | `kidneydisease` | 21 | `ckd_dog` |
 | | **165** | **141 dòng dùng được / 6 bệnh** |
 
-**Cách dùng:** phải đi qua [`../mapping_dogfinal3.csv`](../mapping_dogfinal3.csv) để đổi tên cột và nhãn sang mã của `shared/symptoms.json`. Chạy `python ai_service/scripts/check_mapping.py` để kiểm tra bảng ánh xạ còn khớp không.
-
-⚠️ **Ghi nhận minh bạch:** ngày 2026-09-07 đã mở xem tần suất triệu chứng của riêng `canineparvovirus` (1/7 bệnh) để minh họa phương pháp đối chiếu. Nêu điều này khi báo cáo kết quả R2. Sáu bệnh còn lại chưa bị xem.
 
 ---
 

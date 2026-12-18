@@ -60,6 +60,10 @@ public class CartService {
         Cart cart = getOrCreateCart(userId);
         Product product = productService.getProductById(productId);
 
+        if (product.requiresPrescription()) {
+            throw new RuntimeException("Thuốc \"" + product.getName() + "\" cần bác sĩ kê đơn, không bán online");
+        }
+
         // Kiểm tra stock
         if (product.getStock() < quantity) {
             throw new RuntimeException("Not enough stock for product: " + product.getName());

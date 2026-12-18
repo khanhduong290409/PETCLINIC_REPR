@@ -9,13 +9,10 @@ import type {
 } from '../../api/adminApi';
 import type { SlotAvailability } from '../../api/appointmentApi';
 
+// Phòng khám chỉ nhận chó, mèo (phạm vi đề tài)
 const SPECIES_OPTIONS = [
   { value: 'DOG', label: 'Chó' },
   { value: 'CAT', label: 'Mèo' },
-  { value: 'BIRD', label: 'Chim' },
-  { value: 'RABBIT', label: 'Thỏ' },
-  { value: 'HAMSTER', label: 'Hamster' },
-  { value: 'OTHER', label: 'Khác' },
 ];
 
 // "yyyy-mm-dd" theo giờ máy — không dùng toISOString vì nó đổi sang UTC

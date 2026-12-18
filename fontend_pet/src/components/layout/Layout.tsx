@@ -1,11 +1,12 @@
 // frontend/src/components/layout/Layout.tsx
 import { useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import AdminLayout from "./AdminLayout";
 import CartDrawer from "../cart/CartDrawer";
 import ChatWidget from "../ChatWidget";
+import { useAuth } from "../../contexts/AuthContext";
 
 /**
  * Layout - Main layout wrapper cho tất cả pages
@@ -13,6 +14,7 @@ import ChatWidget from "../ChatWidget";
  */
 export default function Layout() {
   const location = useLocation();
+  const { user, loading } = useAuth();
 
   // Cuộn lên đầu trang mỗi khi chuyển route
   useEffect(() => {
@@ -26,6 +28,18 @@ export default function Layout() {
 
   // Ẩn ChatWidget với admin và doctor (chỉ hiện cho khách/user thường)
   const showChatWidget = !isAdminRoute && !isDoctorRoute;
+
+  // Bác sĩ chỉ dùng giao diện riêng — vào trang khách (trang chủ, giỏ hàng, đặt lịch...) thì chuyển về lịch khám.
+  // Đăng nhập (thường + Google) đều về "/" nên cũng tự vào đây.
+  const isDoctor = !loading && user !== null && user.role === 'DOCTOR';
+  if (isDoctor && !isDoctorRoute && !isAuthRoute) {
+    return <Navigate to="/doctor/appointments" replace />;
+  }
+
+  // Bác sĩ — dùng chung layout sidebar với admin, menu riêng
+  if (isDoctorRoute) {
+    return <AdminLayout panel="doctor" />;
+  }
 
   // Admin routes — dùng AdminLayout riêng (sidebar dọc + topbar)
   if (isAdminRoute) {

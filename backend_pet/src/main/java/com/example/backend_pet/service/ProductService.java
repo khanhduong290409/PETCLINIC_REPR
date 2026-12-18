@@ -54,6 +54,9 @@ public class ProductService {
         product.setStock(productDetails.getStock());
         product.setDescription(productDetails.getDescription());
         product.setBrand(productDetails.getBrand());
+        product.setWeight(productDetails.getWeight());
+        product.setVolume(productDetails.getVolume());
+        product.setMaterial(productDetails.getMaterial());
 
         return productRepository.save(product);
     }

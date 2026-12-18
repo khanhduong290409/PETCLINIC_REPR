@@ -2,9 +2,11 @@ package com.example.backend_pet.service;
 
 import com.example.backend_pet.dto.ProductReviewRequest;
 import com.example.backend_pet.dto.ProductReviewResponse;
+import com.example.backend_pet.entity.Order;
 import com.example.backend_pet.entity.Product;
 import com.example.backend_pet.entity.ProductReview;
 import com.example.backend_pet.entity.User;
+import com.example.backend_pet.repository.OrderRepository;
 import com.example.backend_pet.repository.ProductRepository;
 import com.example.backend_pet.repository.ProductReviewRepository;
 import com.example.backend_pet.repository.UserRepository;
@@ -21,8 +23,15 @@ public class ProductReviewService {
     private final ProductReviewRepository productReviewRepository;
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
+    private final OrderRepository orderRepository;
 
     public ProductReviewResponse createReview(ProductReviewRequest request) {
+        // Chỉ người đã nhận hàng (đơn DELIVERED có sản phẩm này) mới được đánh giá
+        boolean purchased = orderRepository.existsPurchasedProduct(
+                request.getUserId(), request.getProductId(), Order.OrderStatus.DELIVERED);
+        if (!purchased) {
+            throw new RuntimeException("Chỉ đánh giá được sản phẩm bạn đã mua và nhận hàng");
+        }
         if (productReviewRepository.existsByUserIdAndProductId(request.getUserId(), request.getProductId())) {
             throw new RuntimeException("Bạn đã đánh giá sản phẩm này rồi");
         }

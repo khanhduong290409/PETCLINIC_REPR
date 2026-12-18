@@ -23,7 +23,6 @@ export interface OrderResponse {
 }
 
 export interface OrderRequest {
-  userId: number;
   shippingAddress: string;
   paymentMethod: string;
   notes: string;
@@ -41,16 +40,16 @@ export const orderApi = {
     return response.json();
   },
 
-  async getOrders(userId: number): Promise<OrderResponse[]> {
-    const response = await fetch(`${API_BASE_URL}/orders?userId=${userId}`, {
+  async getOrders(): Promise<OrderResponse[]> {
+    const response = await fetch(`${API_BASE_URL}/orders`, {
       headers: getAuthHeaders(),
     });
     if (!response.ok) throw new Error('Failed to fetch orders');
     return response.json();
   },
 
-  async getOrderDetail(orderId: number, userId: number): Promise<OrderResponse> {
-    const response = await fetch(`${API_BASE_URL}/orders/${orderId}?userId=${userId}`, {
+  async getOrderDetail(orderId: number): Promise<OrderResponse> {
+    const response = await fetch(`${API_BASE_URL}/orders/${orderId}`, {
       headers: getAuthHeaders(),
     });
     if (!response.ok) throw new Error('Failed to fetch order');

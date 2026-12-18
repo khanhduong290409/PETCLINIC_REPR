@@ -13,6 +13,11 @@ interface Props {
   bankName: string;
   amount: number;
   onClose: () => void;
+  // Dùng lại cho hóa đơn khám — không truyền thì giữ nguyên cách làm của đơn hàng
+  checkStatus?: () => Promise<{ status: string }>;
+  onPaid?: () => void;
+  infoTitle?: string;   // mặc định "Thông tin đơn hàng"
+  codeLabel?: string;   // mặc định "Mã đơn hàng"
 }
 
 // Polling mỗi 4 giây, tối đa 15 phút
@@ -27,6 +32,9 @@ export default function PaymentQRModal({
   orderId, orderCode, qrCode,
   orderNumber, transferContent, accountNumber, bankName,
   amount, onClose,
+  checkStatus, onPaid,
+  infoTitle = 'Thông tin đơn hàng',
+  codeLabel = 'Mã đơn hàng',
 }: Props) {
   const navigate = useNavigate();
   const [status, setStatus] = useState<'waiting' | 'paid'>('waiting');
@@ -46,12 +54,21 @@ export default function PaymentQRModal({
 
     pollRef.current = setInterval(async () => {
       try {
-        const result = await paymentApi.checkStatus(orderCode);
+        let result: { status: string };
+        if (checkStatus) {
+          result = await checkStatus();
+        } else {
+          result = await paymentApi.checkStatus(orderCode);
+        }
         if (result.status === 'PAID') {
           clearInterval(pollRef.current!);
           clearInterval(countdownRef.current!);
           setStatus('paid');
-          setTimeout(() => navigate(`/orders/${orderId}`, { state: { justPaid: true } }), 2000);
+          if (onPaid) {
+            setTimeout(onPaid, 2000);
+          } else {
+            setTimeout(() => navigate(`/orders/${orderId}`, { state: { justPaid: true } }), 2000);
+          }
         }
       } catch {
         // bỏ qua lỗi mạng tạm thời
@@ -62,6 +79,7 @@ export default function PaymentQRModal({
       clearInterval(pollRef.current!);
       clearInterval(countdownRef.current!);
     };
+    // checkStatus / onPaid là hàm truyền từ ngoài vào — không đưa vào deps để polling không khởi động lại mỗi lần render
   }, [orderCode, orderId, navigate]);
 
   const formatTime = (seconds: number) => {
@@ -151,13 +169,13 @@ export default function PaymentQRModal({
                     <QrCode size={18} />
                   </div>
                   <h2 className="text-lg font-bold text-gray-800 tracking-tight">
-                    Thông tin đơn hàng
+                    {infoTitle}
                   </h2>
                 </div>
 
                 <div className="space-y-3">
                   <div className="bg-white px-4 py-3 rounded-xl shadow-sm border border-gray-100">
-                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Mã đơn hàng</p>
+                    <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">{codeLabel}</p>
                     <p className="text-sm font-semibold text-gray-800 break-all">
                       {orderNumber}
                     </p>

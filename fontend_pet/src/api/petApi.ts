@@ -17,7 +17,6 @@ export interface PetResponse {
 }
 
 export interface PetRequest {
-  userId: number;
   name: string;
   species: string;
   breed: string;
@@ -29,16 +28,16 @@ export interface PetRequest {
 }
 
 export const petApi = {
-  async getById(petId: number, userId: number): Promise<PetResponse> {
-    const response = await fetch(`${API_BASE_URL}/pets/${petId}?userId=${userId}`, {
+  async getById(petId: number): Promise<PetResponse> {
+    const response = await fetch(`${API_BASE_URL}/pets/${petId}`, {
       headers: getAuthHeaders(),
     });
     if (!response.ok) throw new Error('Failed to fetch pet');
     return response.json();
   },
 
-  async getPets(userId: number): Promise<PetResponse[]> {
-    const response = await fetch(`${API_BASE_URL}/pets?userId=${userId}`, {
+  async getPets(): Promise<PetResponse[]> {
+    const response = await fetch(`${API_BASE_URL}/pets`, {
       headers: getAuthHeaders(),
     });
     if (!response.ok) throw new Error('Failed to fetch pets');
@@ -65,8 +64,8 @@ export const petApi = {
     return response.json();
   },
 
-  async deletePet(petId: number, userId: number): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/pets/${petId}?userId=${userId}`, {
+  async deletePet(petId: number): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/pets/${petId}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });

@@ -5,6 +5,7 @@ import com.example.backend_pet.dto.CustomerSearchResponse;
 import com.example.backend_pet.dto.DashboardResponse;
 import com.example.backend_pet.dto.DayLockRequest;
 import com.example.backend_pet.dto.DoctorResponse;
+import com.example.backend_pet.dto.InvoiceResponse;
 import com.example.backend_pet.dto.OrderResponse;
 import com.example.backend_pet.dto.SlotAvailabilityResponse;
 import com.example.backend_pet.dto.TimeSlotUpdateRequest;
@@ -17,6 +18,7 @@ import com.example.backend_pet.repository.UserRepository;
 import com.example.backend_pet.service.AppointmentNotificationService;
 import com.example.backend_pet.service.AppointmentService;
 import com.example.backend_pet.service.DashboardService;
+import com.example.backend_pet.service.InvoiceService;
 import com.example.backend_pet.service.OrderService;
 import com.example.backend_pet.service.TimeSlotService;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,7 @@ public class AdminController {
     private final OrderService orderService;
     private final DashboardService dashboardService;
     private final TimeSlotService timeSlotService;
+    private final InvoiceService invoiceService;
 
     // GET /api/admin/dashboard - Số liệu tổng quan
     @GetMapping("/dashboard")
@@ -207,14 +210,7 @@ public class AdminController {
     public ResponseEntity<List<UserResponse>> getAllUsers() {
         List<UserResponse> users = userRepository.findAll()
                 .stream()
-                .map(u -> new UserResponse(
-                        u.getId(),
-                        u.getFullName(),
-                        u.getEmail(),
-                        u.getPhone(),
-                        u.getRole().name(),
-                        u.getStatus().name()
-                ))
+                .map(this::toUserResponse)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(users);
     }
@@ -228,14 +224,7 @@ public class AdminController {
                 .orElseThrow(() -> new RuntimeException("User not found: " + id));
         user.setStatus(User.Status.valueOf(status));
         userRepository.save(user);
-        return ResponseEntity.ok(new UserResponse(
-                user.getId(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getPhone(),
-                user.getRole().name(),
-                user.getStatus().name()
-        ));
+        return ResponseEntity.ok(toUserResponse(user));
     }
 
     // PUT /api/admin/users/{id}/role?role=DOCTOR
@@ -247,13 +236,32 @@ public class AdminController {
                 .orElseThrow(() -> new RuntimeException("User not found: " + id));
         user.setRole(User.Role.valueOf(role));
         userRepository.save(user);
-        return ResponseEntity.ok(new UserResponse(
+        return ResponseEntity.ok(toUserResponse(user));
+    }
+
+    private UserResponse toUserResponse(User user) {
+        return new UserResponse(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
                 user.getPhone(),
                 user.getRole().name(),
-                user.getStatus().name()
-        ));
+                user.getStatus().name(),
+                user.getAvatarUrl()
+        );
+    }
+
+    // ===== Hóa đơn khám =====
+
+    // GET /api/admin/invoices - tất cả hóa đơn khám, mới nhất trước
+    @GetMapping("/invoices")
+    public ResponseEntity<List<InvoiceResponse>> getAllInvoices() {
+        return ResponseEntity.ok(invoiceService.getAllInvoices());
+    }
+
+    // PUT /api/admin/invoices/1/paid - khách trả tiền mặt tại quầy
+    @PutMapping("/invoices/{id}/paid")
+    public ResponseEntity<InvoiceResponse> markInvoicePaid(@PathVariable Long id) {
+        return ResponseEntity.ok(invoiceService.markPaidByCash(id));
     }
 }

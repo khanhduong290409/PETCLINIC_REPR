@@ -11,6 +11,9 @@ public class AuthResponse {
     private String fullName;
     private String phone;
     private String role;
+    private String avatarUrl;
     private String token;
     private String message;
+    // true = tài khoản chưa xác minh email → frontend chuyển sang trang nhập mã
+    private Boolean needsVerification;
 }

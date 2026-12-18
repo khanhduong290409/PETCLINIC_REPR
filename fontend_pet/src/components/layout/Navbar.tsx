@@ -1,10 +1,11 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
-import { ShoppingCart, ChevronDown, User, PawPrint, CalendarDays, Clock, ClipboardList, Package, Stethoscope, LogOut, LayoutDashboard, PackageOpen, Users, Settings, Brain } from "lucide-react";
+import { ShoppingCart, ChevronDown, PawPrint, CalendarDays, Clock, ClipboardList, Package, Stethoscope, LogOut, LayoutDashboard, PackageOpen, Users, Settings, Brain } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import logoUrl from "../../assets/pawcare-logo.png";
 import { useCart } from "../../contexts/CartContext";
 import { useAuth } from "../../contexts/AuthContext";
 import NotificationBell from "../NotificationBell";
+import UserAvatar from "../UserAvatar";
 
 export default function Navbar() {
   const { totalItems, toggleDrawer } = useCart();
@@ -60,6 +61,9 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `nav-link text-sm font-medium transition-colors ${isActive ? "text-white active" : "text-white/70 hover:text-white"}`;
 
   const anchorClass = "nav-link text-sm font-medium text-white/70 hover:text-white transition-colors";
+
+  // Bác sĩ dùng giao diện riêng (AdminLayout panel "doctor") nên Navbar chỉ còn cho khách và admin
+  const aiDiagnosisPath = "/ai-diagnosis";
 
   // Dùng chung cho "Giới thiệu" (#about) và "Dịch vụ" (#services):
   // - Đang ở trang chủ → scroll đến section
@@ -139,17 +143,18 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
           <a href="#about"    className={anchorClass} onClick={(e) => handleHomeAnchorClick(e, 'about')}>Giới thiệu</a>
           <a href="#services" className={anchorClass} onClick={(e) => handleHomeAnchorClick(e, 'services')}>Dịch vụ</a>
           <a href="#products" className={anchorClass} onClick={handleProductsClick}>Sản phẩm</a>
+          <NavLink to="/medicines" className={navLinkClass}>Thuốc</NavLink>
           <a href="#appointment-cta" className={anchorClass} onClick={handleBookClick}>
             Đặt lịch
           </a>
-          <NavLink to="/ai-diagnosis" className={navLinkClass}>Chẩn đoán AI</NavLink>
+          <NavLink to={aiDiagnosisPath} className={navLinkClass}>Chẩn đoán AI</NavLink>
           <a href="#feedback" className={anchorClass} onClick={(e) => handleHomeAnchorClick(e, 'feedback')}>Feedback</a>
         </nav>
 
         {/* Right side */}
         <div className="flex items-center gap-1">
-          {/* Chuông thông báo lịch khám — chỉ khách và bác sĩ */}
-          {user && (user.role === 'USER' || user.role === 'DOCTOR') && <NotificationBell />}
+          {/* Chuông thông báo lịch khám — khách (bác sĩ có chuông riêng trên topbar giao diện bác sĩ) */}
+          {user && user.role === 'USER' && <NotificationBell />}
 
           {user ? (
             <div className="relative" ref={dropdownRef}>
@@ -157,7 +162,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
                 onClick={() => dropdownOpen ? handleCloseDropdown() : setDropdownOpen(true)}
                 className="flex items-center gap-2 text-sm text-white/80 hover:text-white px-3 py-1.5 rounded-md hover:bg-white/10 transition-colors"
               >
-                <User size={15} className="shrink-0" />
+                <UserAvatar avatarUrl={user.avatarUrl} name={user.fullName} sizeClass="w-6 h-6" iconSize={14} />
                 <span className="max-w-32 truncate">{user.fullName}</span>
                 <ChevronDown size={13} className={`shrink-0 transition-transform duration-150 ${dropdownOpen ? "rotate-180" : ""}`} />
               </button>
@@ -238,20 +243,6 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
                         className="flex items-center gap-3 px-4 py-2.5 text-sm text-sky-700 hover:bg-sky-50 transition-colors"
                       >
                         <ClipboardList size={15} /> Quản lý đơn hàng
-                      </Link>
-                    </div>
-                  )}
-
-                  {/* DOCTOR */}
-                  {user.role === 'DOCTOR' && (
-                    <div className="py-1">
-                      <Link to="/profile" onClick={handleCloseDropdown} className={dropdownItemClass}>
-                        <Settings size={15} className="text-gray-400" /> Thông tin cá nhân
-                      </Link>
-                      <Link to="/doctor/appointments" onClick={handleCloseDropdown}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-green-700 hover:bg-green-50 transition-colors font-medium"
-                      >
-                        <Stethoscope size={15} /> Lịch của tôi
                       </Link>
                     </div>
                   )}

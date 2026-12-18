@@ -3,3 +3,12 @@
 
 # Uploaded files
 backend_pet/uploads/
+
+# Kết quả chạy JMeter (.jtl, log, report HTML) — sinh lại được, số liệu chính ghi trong docs/web-features/TEST-REPORT.md
+jmeter/results/
+jmeter.log
+
+# Tài liệu tiểu luận (Word/PDF, ảnh chụp) — giữ trên máy, không đưa lên GitHub
+docs/*.docx
+docs/*.pdf
+docs/screenshots/

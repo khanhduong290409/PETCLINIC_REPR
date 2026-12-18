@@ -92,7 +92,7 @@ export default function Orders() {
     if (!user) return;
     try {
       setLoading(true);
-      const data = await orderApi.getOrders(user.id);
+      const data = await orderApi.getOrders();
       setOrders(data);
     } catch (err) {
       console.error('Failed to fetch orders:', err);
@@ -104,7 +104,7 @@ export default function Orders() {
   const fetchReviewedProductIds = async () => {
     if (!user) return;
     try {// lấy tất cả các id product mà user đã đánh giá
-      const ids = await productReviewApi.getReviewedProductIds(user.id);
+      const ids = await productReviewApi.getReviewedProductIds();
       setReviewedProductIds(new Set(ids));
     } catch (err) {
       console.error('Failed to fetch reviewed product ids:', err);
@@ -126,7 +126,6 @@ export default function Orders() {
     setReviewSubmitting(true);
     try {
       const data: ProductReviewRequest = {
-        userId: user.id,
         productId: reviewModal.item.productId,
         rating: reviewRating,
         comment: reviewComment,

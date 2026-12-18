@@ -2,6 +2,10 @@
 
 > Viết tay, diễn giải số liệu trong [`ca_metrics.md`](ca_metrics.md) (file sinh tự động, chạy ngày 2026-10-18).
 > Chạy lại `ai_service/scripts/train_cleaned_animal.py` mà số liệu đổi thì phải sửa file này cho khớp.
+>
+> ⚠️ **Từ 2026-10-22 (QĐ-17) đây là thí nghiệm so sánh.** Theo yêu cầu của giảng viên, chức năng `/ai-diagnosis` dùng
+> model notebook Kaggle (XGBoost, 12 bệnh + "Other") — xem [`kaggle_results.md`](kaggle_results.md). Model 44 bệnh
+> vẫn chạy được ở `ai_service/app_ca44.py`.
 
 ## 1. Kết quả chính
 
@@ -136,6 +140,22 @@ Trên thực tế lao bò được chẩn đoán bằng xét nghiệm (tuberculi
 ### 6.5. So với `dogfinal3`
 
 `dogfinal3` đạt 0.886 nhưng là bài toán khác hẳn: 6 bệnh của 1 loài, **51 cột triệu chứng** chi tiết, mỗi ca trung bình nhiều triệu chứng đặc trưng (ví dụ "hung dữ" chỉ có ở bệnh dại). `cleaned_animal` là 44 bệnh của 8 loài, mỗi ca chỉ **4 triệu chứng chung chung**. Hai con số không so sánh trực tiếp được.
+
+### 6.6. So với notebook Kaggle công khai trên cùng dataset
+
+Notebook "Animal Disease Prediction EDA + XGBoost" báo accuracy **0.7586** (XGBoost). Đã tái hiện bằng `scripts/train_kaggle_replica.py` → [`kaggle_replica_metrics.md`](kaggle_replica_metrics.md). *(Từ QĐ-17 model này là model chính của chức năng — đánh giá đầy đủ ở [`kaggle_results.md`](kaggle_results.md).)*
+
+| | Notebook Kaggle | Project này |
+|---|---|---|
+| Số lớp | 12 bệnh + **"Other"** (mọi bệnh < 2% dữ liệu) | 44 bệnh cụ thể |
+| "Other" chiếm | **69.4%** dữ liệu | — |
+| Mức đoán bừa | Luôn đoán "Other": **0.690** | Bệnh phổ biến nhất của loài: **0.330** |
+| Accuracy model | XGBoost 0.747 (chạy lại; đúng 0.7586 với thư viện giống Kaggle — `kaggle_results.md` mục 6) | RF 0.425 |
+| **Vượt mức đoán bừa** | **+0.06** | **+0.10** |
+| Accuracy trên các ca có bệnh cụ thể (bỏ "Other") | **0.259** (7/27 ca) | 0.425 |
+| Cách đo | Một lần chia 80/20; đổi seed thì XGBoost dao động 0.59–0.71 | 3-fold CV |
+
+Accuracy cao của notebook chủ yếu đến từ lớp "Other": model đoán "Other" là đúng 69% số ca. Khi chỉ xét các ca có bệnh cụ thể, XGBoost chỉ đúng 26%. Với một trang chẩn đoán, kết quả "bệnh khác" không giúp được người dùng. Đây là lý do ban đầu project giữ 44 bệnh cụ thể; sau đó giảng viên yêu cầu làm theo notebook (QĐ-17).
 
 ## 7. Kết luận
 

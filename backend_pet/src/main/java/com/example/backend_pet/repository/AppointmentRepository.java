@@ -16,6 +16,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByBookingCode(String bookingCode);
 
+    // Mã đặt lịch có thuộc user và ở trạng thái cho trước không (dùng cho đánh giá: chỉ lịch COMPLETED)
+    boolean existsByUserIdAndBookingCodeAndStatus(
+            Long userId, String bookingCode, Appointment.AppointmentStatus status);
+
     List<Appointment> findByDoctorIdOrderByAppointmentDateAsc(Long doctorId);
 
     List<Appointment> findByAppointmentDateBetween(LocalDate start, LocalDate end);

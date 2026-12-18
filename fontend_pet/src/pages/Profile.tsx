@@ -4,10 +4,7 @@ import { ArrowLeft, User, Mail, Phone, Shield, CheckCircle, AlertCircle, Lock } 
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { userApi } from '../api/userApi';
-
-function getInitials(name: string) {
-  return name.split(' ').map((w) => w[0]).slice(-2).join('').toUpperCase();
-}
+import UserAvatar from '../components/UserAvatar';
 
 function getRoleLabel(role: string) {
   if (role === 'ADMIN') return 'Quản trị viên';
@@ -110,16 +107,18 @@ export default function Profile() {
           <path d="M47 45 C25 40 15 60 25 78 C32 90 65 90 75 78 C85 60 70 40 47 45Z" />
         </svg>
 
-        {/* Back button */}
-        <div className="relative max-w-5xl mx-auto px-6 pt-5">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-white/80 hover:text-white text-sm font-medium transition-colors"
-          >
-            <ArrowLeft size={16} />
-            Trang chủ
-          </Link>
-        </div>
+        {/* Back button — bác sĩ dùng sidebar riêng, không về trang chủ của khách */}
+        {user.role !== 'DOCTOR' && (
+          <div className="relative max-w-5xl mx-auto px-6 pt-5">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-white/80 hover:text-white text-sm font-medium transition-colors"
+            >
+              <ArrowLeft size={16} />
+              Trang chủ
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Content — overlaps hero */}
@@ -132,9 +131,13 @@ export default function Profile() {
             <div className="bg-white rounded-2xl shadow-md border border-gray-100 p-6 text-center">
               {/* Avatar */}
               <div className="relative inline-block mb-4">
-                <div className="w-24 h-24 rounded-full bg-linear-to-br from-sky-400 to-teal-500 flex items-center justify-center text-white text-3xl font-bold shadow-lg ring-4 ring-white mx-auto">
-                  {user.fullName ? getInitials(user.fullName) : <User size={36} />}
-                </div>
+                <UserAvatar
+                  avatarUrl={user.avatarUrl}
+                  name={user.fullName}
+                  sizeClass="w-24 h-24"
+                  iconSize={40}
+                  className="shadow-lg ring-4 ring-white mx-auto"
+                />
                 <div className="absolute bottom-0 right-0 w-7 h-7 bg-emerald-400 rounded-full border-2 border-white flex items-center justify-center">
                   <CheckCircle size={14} className="text-white" />
                 </div>

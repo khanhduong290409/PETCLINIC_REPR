@@ -1,14 +1,35 @@
 import { useEffect, useRef, useState } from "react";
-import { PawPrint, Send, X, Sparkles } from "lucide-react";
-import { chatApi } from "../api/chatApi";
+import { Link } from "react-router-dom";
+import { PawPrint, Send, X, Sparkles, LogIn } from "lucide-react";
+import { chatApi, type ChatHistoryItem } from "../api/chatApi";
+import { useAuth } from "../contexts/AuthContext";
+
+// API chat yêu cầu JWT — khách chưa đăng nhập gửi tin sẽ bị 401, nên báo trước thay vì để lỗi chung chung
+const LOGIN_REQUIRED_TEXT = 'Bạn cần đăng nhập để có thể trò chuyện được với tôi.';
 
 interface Message {
     role: 'user' | 'bot';
     text: string;
+    isError?: boolean; // tin báo lỗi — không gửi lại cho chatbot làm lịch sử
+}
 
+// Backend chỉ dùng 10 tin gần nhất, gửi đúng chừng đó cho nhẹ request
+const MAX_HISTORY_MESSAGES = 10;
+
+// Bỏ lời chào mở đầu (index 0) và tin lỗi; đổi 'bot' → 'assistant' theo định dạng của Groq
+function buildHistory(messages: Message[]): ChatHistoryItem[] {
+    const history: ChatHistoryItem[] = [];
+    for (let i = 1; i < messages.length; i++) {
+        const message = messages[i];
+        if (message.isError) continue;
+        history.push({ role: message.role === 'user' ? 'user' : 'assistant', content: message.text });
+    }
+    return history.slice(-MAX_HISTORY_MESSAGES);
 }
 
 export default function ChatWidget() {
+    const { user } = useAuth();
+    const isLoggedIn = user !== null;
     const [isOpen, setIsOpen]  = useState(false);
     const [messages, setMessages] = useState<Message[]>(
         [{
@@ -27,18 +48,19 @@ export default function ChatWidget() {
     //{ behavior: 'smooth' } → cuộn mượt mà có animation
     //tóm lại: bottomRef sẽ trỏ đến đúng cái thẻ HTML nào mà bạn gắn ref={bottomRef} vào.
     const handleSend = async () => {
-        if(!input.trim() || loading) return;
+        if(!isLoggedIn || !input.trim() || loading) return;
         const userMessage = input.trim();
+        const history = buildHistory(messages); // lấy trước khi thêm tin mới
         setInput('');
         setMessages(prev => [...prev, {role: 'user', text: userMessage}]);
         setLoading(true); // bật loading để hiện 3 dots khi bot đang trả lời
 
         try{
-            const reply = await chatApi.sendMessage(userMessage);
+            const reply = await chatApi.sendMessage(userMessage, history);
             setMessages(prev => [...prev, { role: 'bot', text: reply}]);
 
         } catch {
-            setMessages(prev => [...prev, {role: 'bot', text: 'Xin lỗi, tôi đang gặp sự cố. Vui lòng thử lại sau.'}]);
+            setMessages(prev => [...prev, {role: 'bot', text: 'Xin lỗi, tôi đang gặp sự cố. Vui lòng thử lại sau.', isError: true}]);
         } finally {
             setLoading(false);
         }
@@ -108,6 +130,18 @@ export default function ChatWidget() {
                             );
                         })}
 
+                        {/* Chưa đăng nhập: trợ lý nhắc đăng nhập ngay khi mở khung chat */}
+                        {!isLoggedIn && (
+                            <div className="flex items-end gap-2 justify-start">
+                                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-600 to-cyan-800 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                    <PawPrint size={13} fill="white" />
+                                </div>
+                                <div className="max-w-[75%] px-3.5 py-2 text-sm shadow-sm bg-amber-50 text-amber-800 ring-1 ring-amber-200 rounded-2xl rounded-bl-sm">
+                                    {LOGIN_REQUIRED_TEXT}
+                                </div>
+                            </div>
+                        )}
+
                         {/* 3 dots animation khi bot đang trả lời */}
                         {loading && (
                             <div className="flex items-end gap-2 justify-start">
@@ -127,7 +161,21 @@ export default function ChatWidget() {
                         <div ref={bottomRef} />
                     </div>
 
+                    {/* Chưa đăng nhập: thay ô nhập bằng nút đăng nhập */}
+                    {!isLoggedIn && (
+                        <div className="p-3 border-t border-gray-100 bg-white">
+                            <Link
+                                to="/login"
+                                onClick={() => setIsOpen(false)}
+                                className="w-full inline-flex items-center justify-center gap-2 h-10 bg-gradient-to-br from-sky-600 to-cyan-500 text-white text-sm font-semibold rounded-xl hover:shadow-md transition"
+                            >
+                                <LogIn size={16} /> Đăng nhập để trò chuyện
+                            </Link>
+                        </div>
+                    )}
+
                     {/* Input */}
+                    {isLoggedIn && (
                     <div className="p-3 border-t border-gray-100 bg-white flex gap-2 items-center">
                         <input
                             type="text"
@@ -147,6 +195,7 @@ export default function ChatWidget() {
                             <Send size={16} />
                         </button>
                     </div>
+                    )}
                 </div>
             )}
 

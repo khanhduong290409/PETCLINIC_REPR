@@ -1,0 +1,25 @@
+# Moi truong RIENG gan giong Kaggle (notebook chay 2025-01-01, Python 3.10.12) - CHI de chay
+# scripts/train_kaggle_replica.py va doi chieu dung tung chu so voi notebook. KHONG dung cho service.
+#
+# Ly do: tu scikit-learn ban moi, RandomForest voi class_weight lay mau bootstrap theo xac suat
+# ti le voi trong so lop, ban cu lay mau deu roi nhan trong so -> RF cua notebook (class_weight=
+# "balanced") cho so khac han khi chay bang thu vien moi (0.494 vs 0.7356).
+#
+# Cai dat (dat ngoai repo, o D: vi o C: gan day):
+#   py install 3.10 --target=D:/kaggle_env/python310
+#   D:/kaggle_env/python310/python.exe -m venv D:/kaggle_env/venv
+#   D:/kaggle_env/venv/Scripts/python.exe -m pip install --no-cache-dir -r ai_service/requirements_kaggle_env.txt
+# Chay:
+#   D:/kaggle_env/venv/Scripts/python.exe ai_service/scripts/train_kaggle_replica.py --suffix kaggle_env
+
+#
+# Da do 2026-10-22: scikit-learn 1.2.2 cho RF dung 0.7356. XGBoost voi tham so notebook:
+# 1.7.6 -> 0.7126, 2.0.2 / 2.0.3 / 2.1.3 -> 0.7356, 2.1.0 / 2.1.1 / 2.1.2 -> 0.7586 (dung notebook).
+
+scikit-learn==1.2.2
+xgboost==2.1.1
+numpy==1.26.4
+pandas==2.2.3
+scipy==1.13.1
+matplotlib==3.7.5
+joblib==1.4.2

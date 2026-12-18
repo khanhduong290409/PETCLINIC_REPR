@@ -30,6 +30,7 @@ export interface UserInfo {
   phone: string;
   role: string;
   status: string;
+  avatarUrl: string | null;
 }
 
 export interface AdminAppointment {
@@ -100,7 +101,9 @@ export interface DashboardData {
   totalAppointments: number;
   todayAppointments: number;
   totalCustomers: number;
-  revenueThisMonth: number;//card doanh thu thang nay
+  revenueThisMonth: number;//card doanh thu thang nay = cửa hàng + dịch vụ khám
+  shopRevenueThisMonth: number;     // đơn hàng DELIVERED
+  serviceRevenueThisMonth: number;  // hóa đơn khám đã thu
   revenueByDay: DailyRevenue[];//linechart doanh thu 30 ngay
   orderStatusCounts: StatusCount[];//piechart trạng thái đơn hàng
   appointmentStatusCounts: StatusCount[];//barchart lịch khám theo trạng thái

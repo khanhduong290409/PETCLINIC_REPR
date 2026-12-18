@@ -43,7 +43,7 @@ public class AppointmentNotificationService {
 
     // Gọi từ controller SAU KHI transaction đặt lịch đã commit, để không gửi mail cho lịch bị rollback.
     // Bắt mọi lỗi: lịch đã lưu xong rồi, gửi mail hỏng thì khách vẫn phải nhận được kết quả đặt lịch.
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true)// readOnly = true => transaction này chỉ đọc dữ liệu, không ghi gì vào database
     public void sendBookingCreatedEmail(String bookingCode) {
         try {
             List<Appointment> group = appointmentRepository.findByBookingCode(bookingCode);
@@ -173,7 +173,7 @@ public class AppointmentNotificationService {
 
     public void notifyCompleted(List<Appointment> group) {
         notifyCustomer(group, Notification.NotificationType.COMPLETED, "Đã khám xong",
-                "Đã hoàn thành " + describeBooking(group) + ". Bạn có thể xem kết quả khám trong mục Lịch khám.");
+                "Đã hoàn thành " + describeBooking(group) + ". Bạn có thể xem kết quả khám và hóa đơn trong mục Lịch khám.");
     }
 
     private void notifyCustomer(List<Appointment> group, Notification.NotificationType type,

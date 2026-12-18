@@ -38,7 +38,7 @@ public class TimeSlotService {
     private static final int SLOT_MINUTES = 30;
 
     // Server deploy (Render) chạy giờ UTC, phải so với giờ Việt Nam
-    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    public static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");

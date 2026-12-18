@@ -1,5 +1,5 @@
 # Moi truong chay cac script danh gia trong scripts/ (KHONG phai moi truong chay service).
-# Service dung requirements_api.txt: fastapi + uvicorn + scikit-learn + pandas + numpy.
+# Service dung requirements_api.txt: fastapi + uvicorn + scikit-learn + pandas + numpy + xgboost.
 #
 # Cai dat:
 #   python -m venv ai_service/.venv
@@ -11,6 +11,9 @@
 scikit-learn==1.9.1
 pandas==3.0.5
 matplotlib==3.11.2
+# Model chinh tu QD-17 (app.py) va scripts/train_kaggle_replica.py. Them ngay 2026-10-22,
+# cung co trong requirements_api.txt.
+xgboost==3.4.1
 
 # --- Phu thuoc loi, ghim de ket qua lap lai duoc ---
 # RandomForest dung bo sinh so ngau nhien cua numpy. Doi phien ban numpy/scipy/joblib

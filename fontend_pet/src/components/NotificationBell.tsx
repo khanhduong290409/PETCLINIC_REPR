@@ -26,7 +26,8 @@ function formatTimeAgo(createdAt: string): string {
   return new Date(createdAt).toLocaleDateString('vi-VN');
 }
 
-export default function NotificationBell() {
+// variant 'dark': nằm trên Navbar nền tối (trang khách) — 'light': nằm trên topbar nền trắng (trang bác sĩ)
+export default function NotificationBell({ variant = 'dark' }: { variant?: 'dark' | 'light' }) {
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -51,6 +52,11 @@ export default function NotificationBell() {
     }
   };
 
+  let buttonColorClass = 'text-white/70 hover:text-white hover:bg-white/10';
+  if (variant === 'light') {
+    buttonColorClass = 'text-gray-500 hover:text-gray-800 hover:bg-gray-100';
+  }
+
   let badgeText = String(unreadCount);
   if (unreadCount > 9) {
     badgeText = '9+';
@@ -60,7 +66,7 @@ export default function NotificationBell() {
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setOpen(!open)}
-        className="relative p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-md transition-colors"
+        className={`relative p-2 rounded-md transition-colors ${buttonColorClass}`}
         aria-label="Thông báo"
       >
         <Bell size={19} />

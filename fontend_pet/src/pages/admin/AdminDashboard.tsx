@@ -254,7 +254,7 @@ export default function AdminDashboard() {
           icon={<TrendingUp size={22} />}
           label="Doanh thu tháng này"
           value={shortCurrency(Number(data.revenueThisMonth))}
-          sub={formatCurrency(Number(data.revenueThisMonth))}
+          sub={`Cửa hàng ${shortCurrency(Number(data.shopRevenueThisMonth))} · Khám ${shortCurrency(Number(data.serviceRevenueThisMonth))}`}
           iconBg="bg-gradient-to-br from-emerald-500 to-emerald-600"
           accentBar="bg-emerald-500"
         />
@@ -288,7 +288,7 @@ export default function AdminDashboard() {
         {/* Doanh thu theo period */}
         <SectionCard
           icon={<TrendingUp size={16} />}
-          title="Doanh thu"
+          title="Doanh thu (cửa hàng + dịch vụ khám)"
           className="lg:col-span-2"
           action={
             <div className="flex gap-1 flex-wrap">

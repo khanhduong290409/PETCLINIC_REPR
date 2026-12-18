@@ -22,6 +22,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { doctorApi } from '../../api/doctorApi';
 import type { DoctorAppointment } from '../../api/doctorApi';
+import { toLocalDateString } from '../../utils/date';
 
 const DEFAULT_PET_IMAGES: Record<string, string> = {
   DOG: '/assets/default-dog.svg',
@@ -117,8 +118,9 @@ export default function DoctorAppointments() {
       setConfirmGroup(null);
       showToast('Đã xác nhận hoàn thành lịch khám', 'success');
     } catch (err) {
-      console.error(err);
-      showToast('Không thể cập nhật. Thử lại.', 'error');
+      // Vd: "Thuốc X chỉ còn 2 trong kho" — thiếu thuốc thì không hoàn thành được
+      const message = err instanceof Error ? err.message : 'Không thể cập nhật. Thử lại.';
+      showToast(message, 'error');
     } finally {
       setCompleting(null);
     }
@@ -156,7 +158,7 @@ export default function DoctorAppointments() {
     });
   }, [appointments]);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
 
   // Đếm theo từng trạng thái (cho stats + filter pills)
   const counts = useMemo(() => {
@@ -460,7 +462,8 @@ export default function DoctorAppointments() {
               <span className="font-semibold">{confirmGroup.pets.length} thú cưng</span>{' '}
               của chủ <span className="font-semibold">{confirmGroup.ownerName}</span>?
               <br />
-              Lịch khám sẽ chuyển sang trạng thái Hoàn thành.
+              Hệ thống sẽ lập hóa đơn (dịch vụ + thuốc trong danh mục) và trừ kho thuốc.
+              Sau đó không sửa được dịch vụ và đơn thuốc nữa.
             </p>
 
             <div className="flex justify-end gap-2">

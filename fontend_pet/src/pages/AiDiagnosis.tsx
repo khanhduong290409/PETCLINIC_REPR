@@ -102,7 +102,13 @@ function normalizeText(text: string): string {
 
 // ─── Trang chính ─────────────────────────────────────────────────────────────
 
-export default function AiDiagnosis() {
+// Cùng một trang cho 2 nhóm người dùng (QĐ-18): bác sĩ nhập đủ chỉ số; chủ nuôi không có ô
+// nhiệt độ, nhịp tim (thường không đo được) — ai_service tự điền trung vị
+interface AiDiagnosisProps {
+  forDoctor: boolean;
+}
+
+export default function AiDiagnosis({ forDoctor }: AiDiagnosisProps) {
   const [catalog, setCatalog] = useState<SymptomsResponse | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -122,6 +128,8 @@ export default function AiDiagnosis() {
     try {
       const data = await aiApi.getSymptoms();
       setCatalog(data);
+      // Chỉ có một loài (hiện là chó) thì chọn sẵn, không bắt người dùng bấm
+      if (data.species.length === 1) setSpeciesCode(data.species[0].code);
     } catch (err) {
       if (err instanceof Error) {
         setLoadError(err.message);
@@ -162,6 +170,8 @@ export default function AiDiagnosis() {
     if (selectedCodes.includes(code)) {
       setSelectedCodes(selectedCodes.filter((selected) => selected !== code));
     } else {
+      // Model chỉ có 4 ô triệu chứng — đủ rồi thì phải bỏ bớt mới chọn thêm được
+      if (catalog && selectedCodes.length >= catalog.maxSymptoms) return;
       setSelectedCodes([...selectedCodes, code]);
     }
     clearResult();
@@ -212,6 +222,9 @@ export default function AiDiagnosis() {
   const symptomGroups: SymptomGroup[] = catalog ? catalog.symptomGroups : [];
   const allSymptoms: SymptomItem[] = catalog ? catalog.symptoms : [];
   const allDiseases: DiseaseInfo[] = catalog ? catalog.diseases : [];
+  const maxSymptoms = catalog ? catalog.maxSymptoms : 0;
+  const modelName = catalog ? catalog.modelName : '';
+  const hasSpeciesChoice = speciesList.length > 1;
 
   let selectedSpecies: SpeciesInfo | null = null;
   for (const species of speciesList) {
@@ -250,6 +263,19 @@ export default function AiDiagnosis() {
   }
 
   const canAnalyze = speciesCode !== '' && selectedCodes.length > 0 && !analyzing;
+  const reachedSymptomLimit = maxSymptoms > 0 && selectedCodes.length >= maxSymptoms;
+
+  // Tên loài viết thường cho câu chữ, VD "hỗ trợ chó"
+  const speciesNames = speciesList.map((species) => species.vi.toLowerCase()).join(', ');
+
+  let headerEyebrow = 'Công cụ hỗ trợ sàng lọc';
+  let headerTitle = 'Chẩn đoán sơ bộ bằng AI';
+  let headerIntro = 'Chọn các triệu chứng quan sát được ở thú cưng, hệ thống sẽ gợi ý 3 khả năng cao nhất bằng mô hình học máy';
+  if (forDoctor) {
+    headerEyebrow = 'Công cụ hỗ trợ bác sĩ';
+    headerTitle = 'Gợi ý chẩn đoán bằng AI';
+    headerIntro = 'Nhập triệu chứng và chỉ số lâm sàng, hệ thống sẽ gợi ý 3 khả năng cao nhất bằng mô hình học máy';
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-white">
@@ -261,17 +287,14 @@ export default function AiDiagnosis() {
               <Stethoscope size={24} className="text-white" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-200">
-                Công cụ hỗ trợ sàng lọc
-              </p>
-              <h1 className="text-2xl md:text-3xl font-bold text-white mt-1">Chẩn đoán sơ bộ bằng AI</h1>
+              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-200">{headerEyebrow}</p>
+              <h1 className="text-2xl md:text-3xl font-bold text-white mt-1">{headerTitle}</h1>
               <p className="text-sm text-cyan-100 mt-2 max-w-3xl leading-relaxed">
-                Chọn loài và các triệu chứng quan sát được, hệ thống sẽ gợi ý 3 bệnh có khả năng cao nhất bằng mô
-                hình học máy Random Forest
+                {headerIntro}
                 {catalog && (
                   <>
                     {' '}
-                    — hỗ trợ {speciesList.length} loài, {allDiseases.length} bệnh
+                    {modelName} — hỗ trợ {speciesNames}, {allDiseases.length} bệnh
                   </>
                 )}
                 .
@@ -293,8 +316,9 @@ export default function AiDiagnosis() {
                   xem cả 3 khả năng, không chỉ khả năng cao nhất.
                 </li>
                 <li>
-                  Mỗi loài chỉ nhận diện được <strong>một số bệnh nhất định</strong>. Các bệnh khác sẽ không được phát
-                  hiện, kể cả khi thú nuôi đang mắc.
+                  Mô hình chỉ nhận diện được <strong>{allDiseases.length} bệnh</strong> liệt kê bên dưới và{' '}
+                  <strong>luôn chọn một trong các bệnh này</strong>. Nếu thú nuôi mắc bệnh khác, kết quả vẫn ra một
+                  bệnh trong danh sách — hãy xem độ tin cậy và đưa thú nuôi đi khám.
                 </li>
                 <li>
                   Nếu thú nuôi có dấu hiệu nguy kịch (khó thở nặng, co giật liên tục, bất tỉnh), hãy đưa đến phòng
@@ -329,7 +353,7 @@ export default function AiDiagnosis() {
             <PanelHeader
               step={1}
               title="Thông tin thú nuôi và triệu chứng"
-              subtitle="Chọn loài trước, sau đó chọn các dấu hiệu quan sát được gần đây"
+              subtitle="Chọn các dấu hiệu quan sát được gần đây"
             />
 
             <div className="p-6">
@@ -337,19 +361,30 @@ export default function AiDiagnosis() {
 
               {catalog && (
                 <div className="space-y-6">
-                  <SpeciesPicker species={speciesList} selectedCode={speciesCode} onSelect={handleSelectSpecies} />
+                  {hasSpeciesChoice && (
+                    <SpeciesPicker species={speciesList} selectedCode={speciesCode} onSelect={handleSelectSpecies} />
+                  )}
+                  {!hasSpeciesChoice && selectedSpecies && (
+                    <p className="text-sm text-slate-700">
+                      Loài: <span className="font-semibold text-slate-900">{selectedSpecies.vi}</span>
+                    </p>
+                  )}
 
                   {selectedSpecies && (
                     <>
                       <OptionalInfoForm
                         species={selectedSpecies}
                         info={optionalInfo}
+                        showVitals={forDoctor}
                         onChange={handleOptionalInfoChange}
                       />
 
                       <div>
-                        <p className="text-sm font-semibold text-slate-900 mb-3">
+                        <p className="text-sm font-semibold text-slate-900">
                           Triệu chứng <span className="text-rose-600">*</span>
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5 mb-3">
+                          Chọn tối đa {maxSymptoms} triệu chứng rõ nhất, thứ tự chọn không ảnh hưởng kết quả.
                         </p>
                         <div className="relative mb-5">
                           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -361,7 +396,12 @@ export default function AiDiagnosis() {
                             className="w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-cyan-700/30 focus:border-cyan-700"
                           />
                         </div>
-                        <SymptomList visibleGroups={visibleGroups} selectedCodes={selectedCodes} onToggle={toggleSymptom} />
+                        <SymptomList
+                          visibleGroups={visibleGroups}
+                          selectedCodes={selectedCodes}
+                          lockUnselected={reachedSymptomLimit}
+                          onToggle={toggleSymptom}
+                        />
                       </div>
                     </>
                   )}
@@ -393,7 +433,11 @@ export default function AiDiagnosis() {
               )}
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <p className="text-sm text-slate-600 sm:mr-auto">
-                  Đã chọn <span className="font-semibold text-slate-900">{selectedCodes.length}</span> triệu chứng
+                  Đã chọn{' '}
+                  <span className="font-semibold text-slate-900">
+                    {selectedCodes.length}/{maxSymptoms}
+                  </span>{' '}
+                  triệu chứng
                 </p>
                 <button
                   type="button"
@@ -426,6 +470,7 @@ export default function AiDiagnosis() {
                 result={result}
                 diseases={allDiseases}
                 hasSpecies={speciesCode !== ''}
+                showBookingLink={!forDoctor}
               />
             </div>
           </section>
@@ -518,10 +563,12 @@ function SpeciesPicker({ species, selectedCode, onSelect }: SpeciesPickerProps) 
 interface OptionalInfoFormProps {
   species: SpeciesInfo;
   info: OptionalInfo;
+  // false (chủ nuôi): ẩn ô nhiệt độ, nhịp tim — để trống thì ai_service điền trung vị
+  showVitals: boolean;
   onChange: (field: keyof OptionalInfo, value: string) => void;
 }
 
-function OptionalInfoForm({ species, info, onChange }: OptionalInfoFormProps) {
+function OptionalInfoForm({ species, info, showVitals, onChange }: OptionalInfoFormProps) {
   const inputClass =
     'w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-700/30 focus:border-cyan-700';
   const defaults = species.defaults;
@@ -530,7 +577,8 @@ function OptionalInfoForm({ species, info, onChange }: OptionalInfoFormProps) {
     <div>
       <p className="text-sm font-semibold text-slate-900">Thông tin thêm</p>
       <p className="text-xs text-slate-500 mt-0.5 mb-3">
-        Không bắt buộc. Ô để trống sẽ được điền theo giá trị phổ biến của loài trong dữ liệu huấn luyện.
+        Không bắt buộc. Số ngày có triệu chứng để trống được tính là {defaults.duration_days} ngày, các ô khác để
+        trống được điền theo giá trị phổ biến của loài trong dữ liệu huấn luyện.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Giống">
@@ -572,33 +620,37 @@ function OptionalInfoForm({ species, info, onChange }: OptionalInfoFormProps) {
             className={inputClass}
           />
         </Field>
-        <Field label="Nhiệt độ cơ thể (°C)">
-          <input
-            type="number"
-            step="0.1"
-            value={info.temperature}
-            onChange={(e) => onChange('temperature', e.target.value)}
-            placeholder={`VD: ${defaults.temperature}`}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Nhịp tim (lần/phút)">
-          <input
-            type="number"
-            min={0}
-            value={info.heartRate}
-            onChange={(e) => onChange('heartRate', e.target.value)}
-            placeholder={`VD: ${defaults.heart_rate}`}
-            className={inputClass}
-          />
-        </Field>
+        {showVitals && (
+          <>
+            <Field label="Nhiệt độ cơ thể (°C)">
+              <input
+                type="number"
+                step="0.1"
+                value={info.temperature}
+                onChange={(e) => onChange('temperature', e.target.value)}
+                placeholder={`VD: ${defaults.temperature}`}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Nhịp tim (lần/phút)">
+              <input
+                type="number"
+                min={0}
+                value={info.heartRate}
+                onChange={(e) => onChange('heartRate', e.target.value)}
+                placeholder={`VD: ${defaults.heart_rate}`}
+                className={inputClass}
+              />
+            </Field>
+          </>
+        )}
         <Field label="Số ngày có triệu chứng">
           <input
             type="number"
             min={0}
             value={info.durationDays}
             onChange={(e) => onChange('durationDays', e.target.value)}
-            placeholder={`VD: ${defaults.duration_days}`}
+            placeholder={`Để trống = ${defaults.duration_days} ngày`}
             className={inputClass}
           />
         </Field>
@@ -619,10 +671,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 interface SymptomListProps {
   visibleGroups: { group: SymptomGroup; items: SymptomItem[] }[];
   selectedCodes: string[];
+  lockUnselected: boolean;
   onToggle: (code: string) => void;
 }
 
-function SymptomList({ visibleGroups, selectedCodes, onToggle }: SymptomListProps) {
+function SymptomList({ visibleGroups, selectedCodes, lockUnselected, onToggle }: SymptomListProps) {
   if (visibleGroups.length === 0) {
     return <p className="py-10 text-center text-sm text-slate-500">Không tìm thấy triệu chứng phù hợp.</p>;
   }
@@ -633,14 +686,18 @@ function SymptomList({ visibleGroups, selectedCodes, onToggle }: SymptomListProp
         <div key={group.code}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">{group.vi}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {items.map((symptom) => (
-              <SymptomOption
-                key={symptom.code}
-                label={symptom.vi}
-                checked={selectedCodes.includes(symptom.code)}
-                onClick={() => onToggle(symptom.code)}
-              />
-            ))}
+            {items.map((symptom) => {
+              const checked = selectedCodes.includes(symptom.code);
+              return (
+                <SymptomOption
+                  key={symptom.code}
+                  label={symptom.vi}
+                  checked={checked}
+                  disabled={lockUnselected && !checked}
+                  onClick={() => onToggle(symptom.code)}
+                />
+              );
+            })}
           </div>
         </div>
       ))}
@@ -648,18 +705,28 @@ function SymptomList({ visibleGroups, selectedCodes, onToggle }: SymptomListProp
   );
 }
 
-function SymptomOption({ label, checked, onClick }: { label: string; checked: boolean; onClick: () => void }) {
+interface SymptomOptionProps {
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}
+
+function SymptomOption({ label, checked, disabled, onClick }: SymptomOptionProps) {
   let buttonClass = 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50';
   let boxClass = 'border-slate-300 bg-white';
   if (checked) {
     buttonClass = 'border-cyan-700 bg-cyan-50 text-cyan-900';
     boxClass = 'border-cyan-700 bg-cyan-700';
+  } else if (disabled) {
+    buttonClass = 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed';
   }
 
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={checked}
       className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border text-left text-sm transition-colors ${buttonClass}`}
     >
@@ -677,9 +744,11 @@ interface ResultPanelProps {
   result: AiPrediction | null;
   diseases: DiseaseInfo[];
   hasSpecies: boolean;
+  // Bác sĩ đang khám thì không cần nút đặt lịch
+  showBookingLink: boolean;
 }
 
-function ResultPanel({ analyzing, predictError, result, diseases, hasSpecies }: ResultPanelProps) {
+function ResultPanel({ analyzing, predictError, result, diseases, hasSpecies, showBookingLink }: ResultPanelProps) {
   if (analyzing) {
     return (
       <div className="flex flex-col items-center text-center py-14">
@@ -734,8 +803,8 @@ function ResultPanel({ analyzing, predictError, result, diseases, hasSpecies }: 
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3">
           <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
           <p className="text-sm text-amber-900 leading-relaxed">
-            Triệu chứng chưa khớp rõ với một bệnh cụ thể của loài này — kết quả có độ tin cậy thấp. Hãy xem cả 3 khả
-            năng bên dưới và nên đưa thú nuôi đi khám để bác sĩ kiểm tra trực tiếp.
+            Triệu chứng chưa khớp rõ với bệnh nào mô hình nhận diện được — kết quả có độ tin cậy thấp, có thể là
+            một bệnh khác ngoài danh sách. Hãy xem cả 3 khả năng bên dưới và kiểm tra trực tiếp.
           </p>
         </div>
       )}
@@ -780,12 +849,14 @@ function ResultPanel({ analyzing, predictError, result, diseases, hasSpecies }: 
         </div>
       </div>
 
-      <Link
-        to="/book-appointment"
-        className="mt-6 w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-cyan-800 text-white hover:bg-cyan-900 transition-colors"
-      >
-        <CalendarPlus size={16} /> Đặt lịch khám với bác sĩ
-      </Link>
+      {showBookingLink && (
+        <Link
+          to="/book-appointment"
+          className="mt-6 w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-cyan-800 text-white hover:bg-cyan-900 transition-colors"
+        >
+          <CalendarPlus size={16} /> Đặt lịch khám với bác sĩ
+        </Link>
+      )}
       <p className="text-[11px] text-slate-500 text-center mt-3 leading-relaxed">
         Kết quả mang tính tham khảo, không thay thế chẩn đoán của bác sĩ thú y.
       </p>

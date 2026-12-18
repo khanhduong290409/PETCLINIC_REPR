@@ -1,4 +1,4 @@
-import { getAuthHeaders } from './apiClient';
+import { getAuthHeaders, readErrorMessage } from './apiClient';
 
 const API = `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api/doctor`;
 
@@ -37,7 +37,7 @@ export const doctorApi = {
       method: 'PUT',
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Failed to complete appointment');
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Không thể cập nhật. Thử lại.'));
     return res.json();
   },
 };

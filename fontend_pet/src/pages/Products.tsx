@@ -15,18 +15,9 @@ import {
 import { productApi } from '../api/productApi';
 import ProductCard from '../components/features/products/ProductCard';
 import type { Product } from '../types';
+import { CATEGORY_MEDICINE, getCategoryName, isMedicineCategory } from '../utils/category';
 
 const PAGE_SIZE = 12;
-
-// Map category sang tiếng Việt (gợi ý, không bắt buộc khớp 100%)
-const CATEGORY_LABEL: Record<string, string> = {
-  food: 'Thức ăn',
-  accessories: 'Phụ kiện',
-  grooming: 'Làm đẹp',
-  medicine: 'Y tế',
-  toys: 'Đồ chơi',
-};
-const getCategoryLabel = (cat: string) => CATEGORY_LABEL[cat] ?? cat;
 
 // Các khoảng giá để lọc
 const PRICE_RANGES = [
@@ -37,7 +28,9 @@ const PRICE_RANGES = [
   { label: 'Trên 500.000đ', min: 500000, max: Infinity },
 ];
 
-export default function Products() {
+// mode 'shop': cửa hàng (loại trừ thuốc) — mode 'medicine': trang riêng danh mục thuốc
+export default function Products({ mode = 'shop' }: { mode?: 'shop' | 'medicine' }) {
+  const isMedicine = mode === 'medicine';
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,17 +45,25 @@ export default function Products() {
 
   useEffect(() => {
     fetchProducts();
-  }, []);
+  }, [mode]);
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
       setError(null);
       const data = await productApi.getAll();
-      setProducts(data);
+      // Trang thuốc chỉ hiện thuốc bán tự do; thuốc kê đơn không hiện cho khách ở cả hai trang
+      if (isMedicine) {
+        setProducts(data.filter((p) => p.category === CATEGORY_MEDICINE));
+      } else {
+        setProducts(data.filter((p) => !isMedicineCategory(p.category)));
+      }
+      setSelectedCategory('');
+      setSelectedBrand('');
+      setCurrentPage(1);
     } catch (err) {
       console.error('Failed to fetch products:', err);
-      setError('Không thể tải danh sách sản phẩm');
+      setError(isMedicine ? 'Không thể tải danh mục thuốc' : 'Không thể tải danh sách sản phẩm');
     } finally {
       setLoading(false);
     }
@@ -174,11 +175,13 @@ export default function Products() {
               </div>
               <div>
                 <p className="text-sky-100 text-sm font-medium tracking-wide uppercase">
-                  Cửa hàng
+                  {isMedicine ? 'Y tế' : 'Cửa hàng'}
                 </p>
-                <h1 className="text-2xl md:text-3xl font-bold text-white">Sản phẩm cho thú cưng</h1>
+                <h1 className="text-2xl md:text-3xl font-bold text-white">{isMedicine ? 'Danh mục thuốc cho thú cưng' : 'Sản phẩm cho thú cưng'}</h1>
                 <p className="text-sky-100 text-sm mt-1">
-                  {products.length} sản phẩm chăm sóc, dinh dưỡng và phụ kiện cho boss
+                  {isMedicine
+                    ? `${products.length} loại thuốc và sản phẩm y tế cho boss`
+                    : `${products.length} sản phẩm chăm sóc, dinh dưỡng và phụ kiện cho boss`}
                 </p>
               </div>
             </div>
@@ -228,7 +231,8 @@ export default function Products() {
                 </div>
               </div>
 
-              {/* Lọc danh mục */}
+              {/* Lọc danh mục (trang thuốc chỉ có một danh mục nên ẩn) */}
+              {!isMedicine && (
               <FilterSection icon={<Tag size={11} />} label="Danh mục">
                 <FilterButton
                   active={selectedCategory === ''}
@@ -239,11 +243,12 @@ export default function Products() {
                   <FilterButton
                     key={cat}
                     active={selectedCategory === cat}
-                    label={getCategoryLabel(cat)}
+                    label={getCategoryName(cat)}
                     onClick={() => handleCategory(cat)}
                   />
                 ))}
               </FilterSection>
+              )}
 
               {/* Lọc khoảng giá */}
               <FilterSection icon={<DollarSign size={11} />} label="Khoảng giá">

@@ -1,8 +1,8 @@
 # R1 — Diễn giải kết quả
 
 **Ngày:** 2026-09-14
-**Số liệu gốc:** [`r1_metrics.md`](r1_metrics.md) *(sinh tự động, chạy lại script là cập nhật)*
-**Chạy lại:** `ai_service/.venv/Scripts/python.exe ai_service/scripts/train_baseline.py`
+**Trạng thái:** lưu trữ. Đây là kết quả khảo sát tập `dogfinal3` (Bảng 3 của tiểu luận), **không phải model đang chạy**.
+Dataset đã bị loại ở QĐ-16; script và báo cáo phụ của R1 đã xóa (2026-12-17), chỉ giữ file này và `data/external/dogfinal3.csv` làm bằng chứng khảo sát.
 
 > Đây là **mốc đối chứng R1** theo QĐ-12 — con số giảng viên yêu cầu: chia 8/2 trên dữ
 > liệu thật, ghi nhận kết quả trước khi sinh dữ liệu từ y văn.

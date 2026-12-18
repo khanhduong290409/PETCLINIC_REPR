@@ -22,6 +22,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         OAuth2User oAuth2User = super.loadUser(userRequest);
         String email = oAuth2User.getAttribute("email");
         String fullName = oAuth2User.getAttribute("name");
+        String pictureUrl = oAuth2User.getAttribute("picture"); // ảnh đại diện tài khoản Google
         //optional để tránh tình trạng nếu tìm không thấy thì nó sẽ thành rỗng ( không phải null )
         Optional<User> existingUser = userRepository.findByEmail(email);
         if(existingUser.isEmpty()) {
@@ -30,8 +31,27 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             .fullName(fullName)
             .password("GOOGLE_AUTH")
             .role(User.Role.USER)
+            .avatarUrl(pictureUrl)
+            .emailVerified(true) // Google đã xác minh email
             .build();
             userRepository.save(newUser);
+        } else {
+            // Người dùng đổi ảnh trên Google thì lần đăng nhập sau cập nhật theo
+            User user = existingUser.get();
+            boolean changed = false;
+            if (pictureUrl != null && !pictureUrl.equals(user.getAvatarUrl())) {
+                user.setAvatarUrl(pictureUrl);
+                changed = true;
+            }
+            // Đăng ký thường nhưng chưa nhập mã, sau đó đăng nhập Google cùng email → Google đã xác minh hộ
+            if (user.needsEmailVerification()) {
+                user.setEmailVerified(true);
+                user.setVerificationCode(null);
+                changed = true;
+            }
+            if (changed) {
+                userRepository.save(user);
+            }
         }
         return oAuth2User;
     }

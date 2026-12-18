@@ -15,10 +15,10 @@ public class ChatController {
 
     private final ChatService chatService;
 
-    // POST /api/chat - nhận câu hỏi, trả về câu trả lời từ Gemini
+    // POST /api/chat - nhận câu hỏi + lịch sử hội thoại, trả về câu trả lời từ Groq
     @PostMapping
     public ResponseEntity<Map<String, String>> chat(@RequestBody ChatRequest request) {
-        String reply = chatService.chat(request.getMessage());
+        String reply = chatService.chat(request);
         return ResponseEntity.ok(Map.of("reply", reply));
     }
 }

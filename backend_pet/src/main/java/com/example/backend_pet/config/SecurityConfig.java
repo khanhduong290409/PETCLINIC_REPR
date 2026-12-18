@@ -6,12 +6,15 @@ import jakarta.servlet.DispatcherType;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -61,17 +64,26 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 // Webhook SePay — không có JWT, tự bảo vệ bằng API key riêng trong PaymentService
                 .requestMatchers("/api/payment/webhook").permitAll()
+                // Danh sách "đã đánh giá" của chính mình — cần JWT, phải đặt trước luật mở GET reviews bên dưới
+                .requestMatchers("/api/reviews/me/**", "/api/product-reviews/me/**").authenticated()
                 // Public GET — khách chưa đăng nhập vẫn xem được
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/products/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/services/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/reviews/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/product-reviews/**").permitAll()
+                // Thêm/sửa/xóa sản phẩm, thuốc, dịch vụ — chỉ ADMIN (các method còn lại sau khi GET đã mở ở trên)
+                .requestMatchers("/api/products/**", "/api/services/**").hasRole("ADMIN")
                 // AI symptoms list — public (frontend load danh sách triệu chứng)
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/ai/symptoms").permitAll()
                 .anyRequest().authenticated()
                 //từ chối request và trả về lỗi với các request còn lại
                 // Tất cả còn lại phải đăng nhập(check trong SecurityContextHolder.getContext() có lưu auth không nếu có thì cho qua, không thì ném lỗi )
             )
+            // API chưa đăng nhập (thiếu / sai token) → 401. Không có dòng này, oauth2Login mặc định trả 302
+            // chuyển sang trang đăng nhập Google, fetch của frontend đi theo redirect và dính lỗi CORS.
+            .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
+                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
             //o là 1 object duy nhất — OAuth2LoginConfigurer
             .oauth2Login(o -> o.userInfoEndpoint
                 (u -> u.userService(customOAuth2UserService))

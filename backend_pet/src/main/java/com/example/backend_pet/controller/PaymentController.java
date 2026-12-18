@@ -1,5 +1,6 @@
 package com.example.backend_pet.controller;
 
+import com.example.backend_pet.config.JwtUtils;
 import com.example.backend_pet.dto.PaymentLinkResponse;
 import com.example.backend_pet.service.PaymentService;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import java.util.Map;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final JwtUtils jwtUtils;
 
     // ──────────────────────────────────────────────────────────────
     // POST /api/payment/create
@@ -21,12 +23,15 @@ public class PaymentController {
     // Trả về: { qrCode, orderCode, ... }
     // ──────────────────────────────────────────────────────────────
     @PostMapping("/create")
-    public ResponseEntity<PaymentLinkResponse> createPayment(@RequestBody Map<String, Long> body) {
+    public ResponseEntity<PaymentLinkResponse> createPayment(
+            @RequestBody Map<String, Long> body,
+            @RequestHeader("Authorization") String authHeader) {
         Long orderId = body.get("orderId");
         if (orderId == null) {
             return ResponseEntity.badRequest().build();
         }
-        PaymentLinkResponse response = paymentService.createPaymentLink(orderId);
+        Long userId = jwtUtils.extractUserIdFromHeader(authHeader);
+        PaymentLinkResponse response = paymentService.createPaymentLink(orderId, userId);
         return ResponseEntity.ok(response);
     }
 
@@ -36,8 +41,11 @@ public class PaymentController {
     // Trả về: { "status": "PENDING" | "PAID" | "FAILED" }
     // ──────────────────────────────────────────────────────────────
     @GetMapping("/status/{orderId}")
-    public ResponseEntity<Map<String, String>> checkStatus(@PathVariable long orderId) {
-        String status = paymentService.checkPaymentStatus(orderId);
+    public ResponseEntity<Map<String, String>> checkStatus(
+            @PathVariable long orderId,
+            @RequestHeader("Authorization") String authHeader) {
+        Long userId = jwtUtils.extractUserIdFromHeader(authHeader);
+        String status = paymentService.checkPaymentStatus(orderId, userId);
         return ResponseEntity.ok(Map.of("status", status));
     }
                             

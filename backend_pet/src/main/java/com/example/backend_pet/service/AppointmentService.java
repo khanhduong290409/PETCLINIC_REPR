@@ -40,6 +40,7 @@ public class AppointmentService {
     private final TimeSlotService timeSlotService;
     private final PasswordEncoder passwordEncoder;
     private final AppointmentNotificationService appointmentNotificationService;
+    private final InvoiceService invoiceService;
 
     // Đặt lịch khám cho nhiều pet cùng lúc — userId lấy từ JWT, không tin giá trị trong body
     @Transactional
@@ -305,6 +306,8 @@ public class AppointmentService {
             apt.setStatus(Appointment.AppointmentStatus.COMPLETED);
             result.add(mapToResponse(appointmentRepository.save(apt)));
         }
+        // Lập hóa đơn + trừ kho thuốc trong cùng transaction — thiếu thuốc thì không hoàn thành được
+        invoiceService.createInvoiceForBooking(group);
         appointmentNotificationService.notifyCompleted(group);
         return result;
     }
@@ -392,6 +395,12 @@ public class AppointmentService {
         Appointment.AppointmentStatus newStatus = Appointment.AppointmentStatus.valueOf(status);
         List<Appointment> group = appointmentRepository.findByBookingCode(appointment.getBookingCode());
 
+        // Lịch đã hoàn thành đã có hóa đơn và đã trừ kho thuốc → không cho đổi sang trạng thái khác
+        if (appointment.getStatus() == Appointment.AppointmentStatus.COMPLETED
+                && newStatus != Appointment.AppointmentStatus.COMPLETED) {
+            throw new RuntimeException("Lịch khám đã hoàn thành và đã lập hóa đơn, không thể đổi trạng thái");
+        }
+
         // Khôi phục lịch đã hủy sẽ chiếm lại chỗ trong slot → phải kiểm tra sức chứa
         if (newStatus != Appointment.AppointmentStatus.CANCELLED) {
             int restoringCount = 0;
@@ -415,6 +424,9 @@ public class AppointmentService {
             result.add(mapToResponse(appointmentRepository.save(apt)));
         }
 
+        if (newStatus == Appointment.AppointmentStatus.COMPLETED) {
+            invoiceService.createInvoiceForBooking(group); // đã có hóa đơn thì bỏ qua
+        }
         if (oldStatus != newStatus) {
             appointmentNotificationService.notifyStatusChanged(group, newStatus);
         }

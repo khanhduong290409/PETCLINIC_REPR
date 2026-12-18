@@ -58,7 +58,7 @@ export default function PetMedicalRecords() {
     try {
       setLoading(true);
       const [pet, medicalRecords] = await Promise.all([
-        petApi.getById(Number(petId), Number(user.id)),
+        petApi.getById(Number(petId)),
         medicalRecordApi.getRecordsByPet(Number(petId)),
       ]);
       setPet(pet);

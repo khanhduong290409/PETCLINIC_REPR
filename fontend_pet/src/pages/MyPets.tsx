@@ -76,7 +76,7 @@ export default function MyPets() {
     if (!user) return;
     try {
       setLoading(true);
-      const data = await petApi.getPets(user.id);
+      const data = await petApi.getPets();
       setPets(data);
     } catch (err) {
       console.error('Failed to fetch pets:', err);
@@ -184,7 +184,6 @@ export default function MyPets() {
       }
 
       const petData: PetRequest = {
-        userId: user.id,
         name: form.name,
         species: form.species,
         breed: form.breed,
@@ -219,7 +218,7 @@ export default function MyPets() {
     if (!user || !deleteTarget) return;
     try {
       setDeleting(true);
-      await petApi.deletePet(deleteTarget.id, user.id);
+      await petApi.deletePet(deleteTarget.id);
       setDeleteTarget(null);
       fetchPets();
     } catch (err) {
@@ -595,12 +594,13 @@ export default function MyPets() {
                       onChange={(e) => setForm({ ...form, species: e.target.value })}
                       className="w-full px-4 py-2.5 border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                     >
+                      {/* Phòng khám chỉ nhận chó, mèo (phạm vi đề tài) */}
                       <option value="DOG">Chó</option>
                       <option value="CAT">Mèo</option>
-                      <option value="BIRD">Chim</option>
-                      <option value="RABBIT">Thỏ</option>
-                      <option value="HAMSTER">Hamster</option>
-                      <option value="OTHER">Khác</option>
+                      {/* Pet cũ thuộc loài khác: vẫn hiện đúng loài để lưu không bị đổi thành Chó */}
+                      {form.species !== 'DOG' && form.species !== 'CAT' && (
+                        <option value={form.species}>{SPECIES_MAP[form.species] ?? form.species}</option>
+                      )}
                     </select>
                   </div>
                   <div>

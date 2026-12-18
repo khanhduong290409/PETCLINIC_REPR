@@ -67,9 +67,11 @@ export interface SymptomsResponse {
   symptomGroups: SymptomGroup[];
   symptoms: SymptomItem[];
   diseases: DiseaseInfo[];
+  maxSymptoms: number;
+  modelName: string;
 }
 
-// Các ô không bắt buộc để null → ai_service tự điền theo dữ liệu của loài
+// Các ô không bắt buộc để null → ai_service tự điền (trung vị của loài, số ngày bệnh = 1)
 export interface PredictRequest {
   species: string;
   symptom_codes: string[];

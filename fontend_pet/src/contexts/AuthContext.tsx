@@ -10,13 +10,21 @@ interface User {
   fullName: string;
   phone: string;
   role: string;
+  avatarUrl?: string; // ảnh Google; rỗng với tài khoản đăng ký thường
+}
+
+// Kết quả đăng nhập / đăng ký: error = câu báo lỗi (null nếu ổn); needsVerification = phải sang trang nhập mã email
+export interface AuthResult {
+  error: string | null;
+  needsVerification: boolean;
 }
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (data: LoginRequest) => Promise<string | null>;
-  register: (data: RegisterRequest) => Promise<string | null>;
+  login: (data: LoginRequest) => Promise<AuthResult>;
+  register: (data: RegisterRequest) => Promise<AuthResult>;
+  verifyEmail: (email: string, code: string) => Promise<string | null>; // trả câu báo lỗi, null = thành công
   logout: () => void;
   loginWithToken: (token: string) => void; // dùng cho đăng nhập Google
   updateUser: (fullName: string, phone: string) => void; // cập nhật profile
@@ -50,28 +58,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('token', token);
   };
 
-  const login = async (data: LoginRequest): Promise<string | null> => {
+  const login = async (data: LoginRequest): Promise<AuthResult> => {
     try {
       const response = await authApi.login(data);
+      if (response.needsVerification) {
+        return { error: null, needsVerification: true };
+      }
       if (response.id) {
         saveSession(
-          { id: response.id, email: response.email, fullName: response.fullName, phone: response.phone, role: response.role },
+          { id: response.id, email: response.email, fullName: response.fullName, phone: response.phone, role: response.role, avatarUrl: response.avatarUrl ?? '' },
           response.token
         );
-        return null;
+        return { error: null, needsVerification: false };
       }
-      return response.message;
+      return { error: response.message, needsVerification: false };
     } catch {
-      return 'Lỗi kết nối server';
+      return { error: 'Lỗi kết nối server', needsVerification: false };
     }
   };
 
-  const register = async (data: RegisterRequest): Promise<string | null> => {
+  // Đăng ký xong chưa đăng nhập: backend gửi mã về email, nhập đúng mã mới có token (verifyEmail)
+  const register = async (data: RegisterRequest): Promise<AuthResult> => {
     try {
       const response = await authApi.register(data);
+      if (response.needsVerification) {
+        return { error: null, needsVerification: true };
+      }
+      return { error: response.message, needsVerification: false };
+    } catch {
+      return { error: 'Lỗi kết nối server', needsVerification: false };
+    }
+  };
+
+  const verifyEmail = async (email: string, code: string): Promise<string | null> => {
+    try {
+      const response = await authApi.verifyEmail(email, code);
       if (response.id) {
         saveSession(
-          { id: response.id, email: response.email, fullName: response.fullName, phone: response.phone, role: response.role },
+          { id: response.id, email: response.email, fullName: response.fullName, phone: response.phone, role: response.role, avatarUrl: response.avatarUrl ?? '' },
           response.token
         );
         return null;
@@ -105,12 +129,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Token cũ (trước khi backend thêm claim phone) không có → coi như chưa có SĐT
       phone: (payload.phone as string | undefined) || '',
       role: payload.role as string,
+      // Token cũ (trước khi backend thêm claim avatarUrl) không có → hiện icon
+      avatarUrl: (payload.avatarUrl as string | undefined) || '',
     };
     saveSession(userData, token);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, loginWithToken, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, verifyEmail, logout, loginWithToken, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

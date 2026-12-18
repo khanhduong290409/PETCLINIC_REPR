@@ -79,7 +79,7 @@ export default function OrderDetail() {
     if (!user || !id) return;
     try {
       setLoading(true);
-      const data = await orderApi.getOrderDetail(Number(id), user.id);
+      const data = await orderApi.getOrderDetail(Number(id));
       setOrder(data);
     } catch (err) {
       console.error('Failed to fetch order:', err);

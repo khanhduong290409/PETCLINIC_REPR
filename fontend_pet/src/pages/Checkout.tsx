@@ -98,7 +98,6 @@ export default function Checkout() {
 
     try {
       const order = await orderApi.createOrder({
-        userId: user.id,
         shippingAddress,
         paymentMethod,
         notes,

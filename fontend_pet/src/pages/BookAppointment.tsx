@@ -15,6 +15,7 @@ import {
 
 const isAbsoluteUrl = (url: string) => url.startsWith('http://') || url.startsWith('https://');
 import { useAuth } from '../contexts/AuthContext';
+import { toLocalDateString } from '../utils/date';
 import { appointmentApi } from '../api/appointmentApi';
 import { petApi } from '../api/petApi';
 import type { ServiceResponse, SlotAvailability } from '../api/appointmentApi';
@@ -108,7 +109,7 @@ export default function BookAppointment() {
       setLoading(true);
       const [servicesData, petsData] = await Promise.all([
         appointmentApi.getServices(),
-        petApi.getPets(user!.id),
+        petApi.getPets(),
       ]);
       setServices(servicesData);
       setPets(petsData);
@@ -145,13 +146,13 @@ export default function BookAppointment() {
   // Ngày tối thiểu = ngày mai
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const minDate = tomorrow.toISOString().split('T')[0];
+  const minDate = toLocalDateString(tomorrow);
 
   // 7 ngày tới (từ ngày mai) cho quick-pick chips
   const quickDates = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + 1 + i);
-    const iso = d.toISOString().split('T')[0];
+    const iso = toLocalDateString(d);
     const label =
       i === 0 ? 'Ngày mai' : `${DAY_NAMES[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
     return { iso, label };
