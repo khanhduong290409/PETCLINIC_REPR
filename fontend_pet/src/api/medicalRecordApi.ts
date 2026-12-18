@@ -1,4 +1,11 @@
-import { API_BASE_URL, getAuthHeaders } from './apiClient';
+import { API_BASE_URL, getAuthHeaders, readErrorMessage } from './apiClient';
+
+export interface PrescriptionItem {
+    productId: number | null;   // null nếu thuốc ngoài danh mục
+    medicineName: string;
+    quantity: number | null;
+    usageNote: string;
+}
 
 export interface MedicalResponse {
     id: number;
@@ -14,6 +21,9 @@ export interface MedicalResponse {
     notes: string;
     followUpDate: string;
     imageUrls: string[];
+    prescriptionItems: PrescriptionItem[];
+    serviceIds: number[];          // dịch vụ đang gắn với lịch khám của pet
+    appointmentStatus: string;     // COMPLETED → đã lập hóa đơn, khóa dịch vụ + đơn thuốc
 }
 
 export interface MedicalRequest {
@@ -23,6 +33,8 @@ export interface MedicalRequest {
     notes: string;
     followUpDate: string;
     imageUrls: string[];
+    prescriptionItems: PrescriptionItem[];
+    serviceIds?: number[];         // dịch vụ thực tế đã làm (bác sĩ thêm / bớt)
 }
 
 export const medicalRecordApi = {
@@ -40,7 +52,7 @@ export const medicalRecordApi = {
             headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
             body: JSON.stringify(data),
         });
-        if (!response.ok) throw new Error('Failed to save medical record');
+        if (!response.ok) throw new Error(await readErrorMessage(response, 'Không thể lưu bệnh án. Thử lại.'));
         return response.json();
     },
 

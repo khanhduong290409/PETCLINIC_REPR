@@ -11,6 +11,19 @@ export function getAuthHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Đọc thông báo lỗi tiếng Việt backend trả về ({ error: "..." }), không có thì dùng câu mặc định
+export async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json();
+    if (body && typeof body.error === 'string') {
+      return body.error;
+    }
+  } catch {
+    // body không phải JSON
+  }
+  return fallback;
+}
+
 // Decode JWT payload (không verify, chỉ đọc data)
 export function parseJwt(token: string): Record<string, unknown> {
   const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -23,6 +36,16 @@ export function parseJwt(token: string): Record<string, unknown> {
   //return JSON.parse(window.atob(base64)); ( không có dòng chuyễn dữ liệu bytes)
   //lỗi này chỉ xảy ra với login google vì login google lấy info user từ token để gán vào tên user ở fontend dẫn đến lỗi
   //còn với login bth thì lấy info user bằng api trực tiếp
+  //giải pháp : 
+  /**
+   * Base64 string
+   ↓ atob
+bytes (nhưng kẹt trong string)
+   ↓ charCodeAt + Uint8Array.from
+bytes thật (dạng số 0–255 trong Uint8Array)
+   ↓ TextDecoder.decode (theo quy tắc UTF-8)
+chữ ("Tá")
+   */
 
 }
 

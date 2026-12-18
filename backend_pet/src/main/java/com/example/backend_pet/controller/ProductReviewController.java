@@ -1,5 +1,6 @@
 package com.example.backend_pet.controller;
 
+import com.example.backend_pet.config.JwtUtils;
 import com.example.backend_pet.dto.ProductReviewRequest;
 import com.example.backend_pet.dto.ProductReviewResponse;
 import com.example.backend_pet.service.ProductReviewService;
@@ -15,6 +16,7 @@ import java.util.List;
 public class ProductReviewController {
 
     private final ProductReviewService productReviewService;
+    private final JwtUtils jwtUtils;
 
     @GetMapping("/product/{productId}")
     public ResponseEntity<List<ProductReviewResponse>> getReviewsByProduct(@PathVariable Long productId) {
@@ -22,12 +24,18 @@ public class ProductReviewController {
     }
 
     @PostMapping
-    public ResponseEntity<ProductReviewResponse> createReview(@RequestBody ProductReviewRequest request) {
+    public ResponseEntity<ProductReviewResponse> createReview(
+            @RequestBody ProductReviewRequest request,
+            @RequestHeader("Authorization") String authHeader) {
+        // userId lấy từ JWT, không tin giá trị trong body
+        request.setUserId(jwtUtils.extractUserIdFromHeader(authHeader));
         return ResponseEntity.ok(productReviewService.createReview(request));
     }
 
-    @GetMapping("/user/{userId}/product-ids")
-    public ResponseEntity<List<Long>> getReviewedProductIds(@PathVariable Long userId) {
+    // GET /api/product-reviews/me/product-ids - các sản phẩm người đang đăng nhập đã đánh giá
+    @GetMapping("/me/product-ids")
+    public ResponseEntity<List<Long>> getReviewedProductIds(@RequestHeader("Authorization") String authHeader) {
+        Long userId = jwtUtils.extractUserIdFromHeader(authHeader);
         return ResponseEntity.ok(productReviewService.getReviewedProductIds(userId));
     }
 }

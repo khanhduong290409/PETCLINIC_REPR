@@ -10,7 +10,6 @@ export interface ReviewResponse {
 }
 
 export interface ReviewRequest {
-    userId: number;
     bookingCode: string;
     rating: number;
     comment: string;
@@ -34,8 +33,8 @@ export const reviewApi = {
         return response.json();
     },
 
-    async getReviewedBookingCodes(userId: number): Promise<string[]> {
-        const response = await fetch(`${API_BASE_URL}/reviews/user/${userId}/booking-codes`, {
+    async getReviewedBookingCodes(): Promise<string[]> {
+        const response = await fetch(`${API_BASE_URL}/reviews/me/booking-codes`, {
             headers: getAuthHeaders(),
         });
         if (!response.ok) throw new Error('Failed to fetch reviewed codes');

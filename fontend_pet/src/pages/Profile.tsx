@@ -1,13 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, User, Mail, Phone, Shield, CheckCircle, AlertCircle, Lock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { userApi } from '../api/userApi';
-
-function getInitials(name: string) {
-  return name.split(' ').map((w) => w[0]).slice(-2).join('').toUpperCase();
-}
+import UserAvatar from '../components/UserAvatar';
 
 function getRoleLabel(role: string) {
   if (role === 'ADMIN') return 'Quản trị viên';
@@ -30,6 +27,15 @@ export default function Profile() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // F5 ở trang này: lúc mount AuthContext chưa khôi phục xong user (user = null) nên useState ở trên nhận ''.
+  // Đổ lại dữ liệu vào form khi user có mặt, nếu không form rỗng và lưu sẽ ghi đè thông tin cũ
+  useEffect(() => {
+    if (user) {
+      setFullName(user.fullName || '');
+      setPhone(user.phone || '');
+    }
+  }, [user]);
+
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -50,15 +56,23 @@ export default function Profile() {
     e.preventDefault();
     setError('');
 
-    if (!fullName.trim()) {
-      setError('Họ tên không được để trống');
+    // Ô để trống = giữ nguyên giá trị hiện tại (tên không bắt buộc phải nhập lại)
+    let newFullName = fullName.trim();
+    if (newFullName === '') {
+      newFullName = user.fullName;
+    }
+    let newPhone = phone.trim();
+    if (newPhone === '') {
+      newPhone = user.phone;
+    } else if (!/^\d{9,11}$/.test(newPhone)) {
+      setError('Số điện thoại không hợp lệ (9–11 chữ số)');
       return;
     }
 
     setLoading(true);
     try {
-      await userApi.updateProfile(user.id, { fullName: fullName.trim(), phone: phone.trim() });
-      updateUser(fullName.trim(), phone.trim());
+      await userApi.updateProfile(user.id, { fullName: newFullName, phone: newPhone });
+      updateUser(newFullName, newPhone);
       showToast('Cập nhật thông tin thành công');
     } catch {
       setError('Không thể cập nhật. Vui lòng thử lại.');
@@ -93,16 +107,18 @@ export default function Profile() {
           <path d="M47 45 C25 40 15 60 25 78 C32 90 65 90 75 78 C85 60 70 40 47 45Z" />
         </svg>
 
-        {/* Back button */}
-        <div className="relative max-w-5xl mx-auto px-6 pt-5">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-white/80 hover:text-white text-sm font-medium transition-colors"
-          >
-            <ArrowLeft size={16} />
-            Trang chủ
-          </Link>
-        </div>
+        {/* Back button — bác sĩ dùng sidebar riêng, không về trang chủ của khách */}
+        {user.role !== 'DOCTOR' && (
+          <div className="relative max-w-5xl mx-auto px-6 pt-5">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-white/80 hover:text-white text-sm font-medium transition-colors"
+            >
+              <ArrowLeft size={16} />
+              Trang chủ
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Content — overlaps hero */}
@@ -115,9 +131,13 @@ export default function Profile() {
             <div className="bg-white rounded-2xl shadow-md border border-gray-100 p-6 text-center">
               {/* Avatar */}
               <div className="relative inline-block mb-4">
-                <div className="w-24 h-24 rounded-full bg-linear-to-br from-sky-400 to-teal-500 flex items-center justify-center text-white text-3xl font-bold shadow-lg ring-4 ring-white mx-auto">
-                  {user.fullName ? getInitials(user.fullName) : <User size={36} />}
-                </div>
+                <UserAvatar
+                  avatarUrl={user.avatarUrl}
+                  name={user.fullName}
+                  sizeClass="w-24 h-24"
+                  iconSize={40}
+                  className="shadow-lg ring-4 ring-white mx-auto"
+                />
                 <div className="absolute bottom-0 right-0 w-7 h-7 bg-emerald-400 rounded-full border-2 border-white flex items-center justify-center">
                   <CheckCircle size={14} className="text-white" />
                 </div>
@@ -198,7 +218,7 @@ export default function Profile() {
                   {/* Full name */}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      Họ và tên <span className="text-rose-500">*</span>
+                      Họ và tên
                     </label>
                     <div className="relative">
                       <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -207,8 +227,7 @@ export default function Profile() {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition"
-                        placeholder="Nhập họ và tên"
-                        required
+                        placeholder="Để trống nếu giữ tên hiện tại"
                       />
                     </div>
                   </div>

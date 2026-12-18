@@ -10,7 +10,6 @@ export interface ProductReviewResponse {
 }
 
 export interface ProductReviewRequest {
-    userId: number;
     productId: number;
     rating: number;
     comment: string;
@@ -34,8 +33,8 @@ export const productReviewApi = {
         return response.json();
     },
 
-    async getReviewedProductIds(userId: number): Promise<number[]> {
-        const response = await fetch(`${API_BASE_URL}/product-reviews/user/${userId}/product-ids`, {
+    async getReviewedProductIds(): Promise<number[]> {
+        const response = await fetch(`${API_BASE_URL}/product-reviews/me/product-ids`, {
             headers: getAuthHeaders(),
         });
         if (!response.ok) throw new Error('Failed to fetch reviewed product ids');

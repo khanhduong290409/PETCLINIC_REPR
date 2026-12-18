@@ -20,4 +20,7 @@ public class MedicalRequest {
     private String notes;
     private LocalDate followUpDate;
     private List<String> imageUrls;
+    private List<PrescriptionItemDto> prescriptionItems;
+    // Dịch vụ thực tế đã làm cho pet (bác sĩ thêm / bớt so với lúc đặt). null = giữ nguyên
+    private List<Long> serviceIds;
 }

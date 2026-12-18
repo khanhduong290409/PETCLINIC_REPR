@@ -1,5 +1,6 @@
 package com.example.backend_pet.controller;
 
+import com.example.backend_pet.config.JwtUtils;
 import com.example.backend_pet.dto.ReviewRequest;
 import com.example.backend_pet.dto.ReviewResponse;
 import com.example.backend_pet.service.ReviewService;
@@ -15,6 +16,7 @@ import java.util.List;
 public class ReviewController {
 
     private final ReviewService reviewService;
+    private final JwtUtils jwtUtils;
 
     @GetMapping
     public ResponseEntity<List<ReviewResponse>> getAllReviews() {
@@ -22,12 +24,18 @@ public class ReviewController {
     }
 
     @PostMapping
-    public ResponseEntity<ReviewResponse> createReview(@RequestBody ReviewRequest request) {
+    public ResponseEntity<ReviewResponse> createReview(
+            @RequestBody ReviewRequest request,
+            @RequestHeader("Authorization") String authHeader) {
+        // userId lấy từ JWT, không tin giá trị trong body
+        request.setUserId(jwtUtils.extractUserIdFromHeader(authHeader));
         return ResponseEntity.ok(reviewService.createReview(request));
     }
 
-    @GetMapping("/user/{userId}/booking-codes")
-    public ResponseEntity<List<String>> getReviewedBookingCodes(@PathVariable Long userId) {
+    // GET /api/reviews/me/booking-codes - các mã đặt lịch người đang đăng nhập đã đánh giá
+    @GetMapping("/me/booking-codes")
+    public ResponseEntity<List<String>> getReviewedBookingCodes(@RequestHeader("Authorization") String authHeader) {
+        Long userId = jwtUtils.extractUserIdFromHeader(authHeader);
         return ResponseEntity.ok(reviewService.getReviewedBookingCodes(userId));
     }
 }

@@ -1,9 +1,14 @@
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useEffect, useRef, useState } from "react";
-import { medicalRecordApi, type MedicalRequest, type MedicalResponse } from "../../api/medicalRecordApi";
+import { medicalRecordApi, type MedicalRequest, type MedicalResponse, type PrescriptionItem } from "../../api/medicalRecordApi";
 import { petApi } from "../../api/petApi";
+import { productApi } from "../../api/productApi";
+import { appointmentApi, type ServiceResponse } from "../../api/appointmentApi";
+import type { Product } from "../../types";
+import { isMedicineCategory } from "../../utils/category";
 import { useToast } from '../../contexts/ToastContext';
+import ConfirmModal from '../../components/ConfirmModal';
 
 import {
   ArrowLeft,
@@ -18,7 +23,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Save,
+  Plus,
   PawPrint,
+  ListChecks,
+  Lock,
 } from "lucide-react";
 
 
@@ -59,6 +67,9 @@ export default function MedicalRecord() {
     const [forms, setForms] = useState<Record<number, MedicalRequest>>({});
     const [saved, setSaved] = useState<Record<number, boolean>>({});
     const [saving, setSaving] = useState<number | null> (null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [medicines, setMedicines] = useState<Product[]>([]);
+    const [allServices, setAllServices] = useState<ServiceResponse[]>([]);
 
     // State ảnh: list ảnh hiện tại của từng record (cả đã upload và chưa)
     const [images, setImages] = useState<Record<number, RecordImage[]>>({});
@@ -70,6 +81,20 @@ export default function MedicalRecord() {
     useEffect(() => {
         loadRecords();
     }, [user]);
+
+    // Danh mục thuốc (cả thuốc bán tự do lẫn thuốc kê đơn) để bác sĩ chọn khi kê đơn
+    useEffect(() => {
+        productApi.getAll()
+            .then(data => setMedicines(data.filter(p => isMedicineCategory(p.category))))
+            .catch(() => setMedicines([]));
+    }, []);
+
+    // Danh sách dịch vụ để bác sĩ chỉnh dịch vụ thực tế đã làm (thêm xét nghiệm, siêu âm... phát sinh khi khám)
+    useEffect(() => {
+        appointmentApi.getServices()
+            .then(data => setAllServices(data))
+            .catch(() => setAllServices([]));
+    }, []);
 
 
     const loadRecords = async () => {
@@ -86,7 +111,9 @@ export default function MedicalRecord() {
                     prescription: r.prescription ?? '',
                     notes: r.notes ?? '',
                     followUpDate: r.followUpDate ?? '',
-                    imageUrls: r.imageUrls ?? []
+                    imageUrls: r.imageUrls ?? [],
+                    prescriptionItems: r.prescriptionItems ?? [],
+                    serviceIds: r.serviceIds ?? []
                 };
                 initialImages[r.appointmentId] = (r.imageUrls ?? []).map(url => ({ url, previewUrl: url }));
             }
@@ -100,11 +127,54 @@ export default function MedicalRecord() {
         }
     };
 
-    const updateField = (appointmentId: number, field: keyof MedicalRequest, value : string) => {
+    const updateField = (appointmentId: number, field: Exclude<keyof MedicalRequest, 'prescriptionItems' | 'imageUrls'>, value : string) => {
       const currentForm = forms[appointmentId];
       const formUpdate = {...currentForm, [field] : value};
       setForms({...forms, [appointmentId] : formUpdate});
       setSaved(prev => ({ ...prev, [appointmentId] : false}));
+    };
+
+    // ===== Dịch vụ đã làm: bật / tắt từng dịch vụ =====
+    const toggleService = (appointmentId: number, serviceId: number) => {
+      setForms(prev => {
+        const current = prev[appointmentId].serviceIds ?? [];
+        let next: number[];
+        if (current.includes(serviceId)) {
+          next = current.filter(id => id !== serviceId);
+        } else {
+          next = [...current, serviceId];
+        }
+        return { ...prev, [appointmentId]: { ...prev[appointmentId], serviceIds: next } };
+      });
+      setSaved(prev => ({ ...prev, [appointmentId]: false }));
+    };
+
+    // ===== Đơn thuốc: danh sách dòng thuốc =====
+    const setItems = (appointmentId: number, updater: (items: PrescriptionItem[]) => PrescriptionItem[]) => {
+      setForms(prev => ({
+        ...prev,
+        [appointmentId]: { ...prev[appointmentId], prescriptionItems: updater(prev[appointmentId].prescriptionItems ?? []) }
+      }));
+      setSaved(prev => ({ ...prev, [appointmentId]: false }));
+    };
+
+    const addItem = (appointmentId: number) =>
+      setItems(appointmentId, items => [...items, { productId: null, medicineName: '', quantity: 1, usageNote: '' }]);
+
+    const removeItem = (appointmentId: number, index: number) =>
+      setItems(appointmentId, items => items.filter((_, i) => i !== index));
+
+    const updateItem = (appointmentId: number, index: number, patch: Partial<PrescriptionItem>) =>
+      setItems(appointmentId, items => items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+
+    // Chọn thuốc từ danh mục → tự điền tên; chọn "Thuốc ngoài danh mục" → để bác sĩ tự nhập tên
+    const selectMedicine = (appointmentId: number, index: number, value: string) => {
+      if (value === '') {
+        updateItem(appointmentId, index, { productId: null });
+        return;
+      }
+      const med = medicines.find(m => m.id === Number(value));
+      if (med) updateItem(appointmentId, index, { productId: med.id, medicineName: med.name });
     };
 
     const readFileAsDataURL = (file: File): Promise<string> =>
@@ -191,7 +261,12 @@ export default function MedicalRecord() {
         showToast('Lưu thông tin thành công')
 
       } catch (err) {
-        alert("Không thể lưu bệnh án. Thử lại.");
+        // Backend trả lỗi tiếng Việt cụ thể: vượt tồn kho, thiếu số lượng, chưa chọn dịch vụ...
+        if (err instanceof Error) {
+          setErrorMessage(err.message);
+        } else {
+          setErrorMessage("Không thể lưu bệnh án. Thử lại.");
+        }
       } finally {
         setSaving(null);
       }
@@ -210,6 +285,16 @@ export default function MedicalRecord() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50/60 via-white to-white">
+      <ConfirmModal
+        open={errorMessage !== null}
+        title="Có lỗi xảy ra"
+        message={errorMessage}
+        confirmLabel="Đóng"
+        cancelLabel={null}
+        onConfirm={() => setErrorMessage(null)}
+        onCancel={() => setErrorMessage(null)}
+      />
+
       <div className="max-w-4xl mx-auto px-4 py-8">
         {/* Header gradient */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-600 via-sky-500 to-cyan-500 p-6 md:p-8 mb-6 shadow-lg">
@@ -259,6 +344,9 @@ export default function MedicalRecord() {
             const imageError = imageErrors[record.appointmentId];
             const canAddMore = recordImages.length < MAX_IMAGES;
             const petImage = record.petImageUrl || DEFAULT_PET_IMAGES[record.petSpecies] || DEFAULT_PET_IMAGES.OTHER;
+            // Đã hoàn thành = đã lập hóa đơn + trừ kho → khóa dịch vụ và đơn thuốc
+            const isLocked = record.appointmentStatus === 'COMPLETED';
+            const selectedServiceIds = form.serviceIds ?? [];
 
             return (
               <div
@@ -304,6 +392,45 @@ export default function MedicalRecord() {
 
                   {/* Form bệnh án */}
                   <div className="space-y-4">
+                    {isLocked && (
+                      <div className="flex items-start gap-2 bg-amber-50 text-amber-800 ring-1 ring-amber-200 rounded-xl px-3 py-2 text-sm">
+                        <Lock size={15} className="shrink-0 mt-0.5" />
+                        <span>Lịch khám đã hoàn thành và đã lập hóa đơn — không sửa được dịch vụ và đơn thuốc. Chẩn đoán, điều trị, ghi chú, ảnh vẫn sửa được.</span>
+                      </div>
+                    )}
+
+                    <FormField
+                      icon={<ListChecks size={14} className="text-emerald-600" />}
+                      label="Dịch vụ đã làm"
+                    >
+                      <div className="grid sm:grid-cols-2 gap-1.5">
+                        {allServices.map((service) => {
+                          const checked = selectedServiceIds.includes(service.id);
+                          return (
+                            <label
+                              key={service.id}
+                              className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg ring-1 text-sm transition ${
+                                checked ? 'bg-emerald-50 ring-emerald-200' : 'bg-white ring-gray-200'
+                              } ${isLocked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50'}`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={isLocked}
+                                  onChange={() => toggleService(record.appointmentId, service.id)}
+                                  className="accent-emerald-600"
+                                />
+                                <span className="truncate">{service.title}</span>
+                              </span>
+                              <span className="text-xs font-semibold text-gray-500 whitespace-nowrap">
+                                {Number(service.price).toLocaleString('vi-VN')}đ
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </FormField>
                     <FormField
                       icon={<Stethoscope size={14} className="text-rose-500" />}
                       label="Chẩn đoán"
@@ -334,12 +461,77 @@ export default function MedicalRecord() {
                       icon={<Pill size={14} className="text-violet-500" />}
                       label="Đơn thuốc"
                     >
+                      {/* Danh sách dòng thuốc: chọn từ danh mục hoặc nhập tay, kèm số lượng + cách dùng */}
+                      <div className="space-y-3">
+                        {(form.prescriptionItems ?? []).map((item, idx) => (
+                          <div key={idx} className="bg-violet-50/50 ring-1 ring-violet-100 rounded-xl p-3 space-y-2">
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <select
+                                value={item.productId ?? ''}
+                                disabled={isLocked}
+                                onChange={(e) => selectMedicine(record.appointmentId, idx, e.target.value)}
+                                className="sm:w-64 border border-gray-200 rounded-lg px-2.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              >
+                                <option value="">Thuốc ngoài danh mục</option>
+                                {medicines.map((m) => (
+                                  <option key={m.id} value={m.id}>{m.name} — {Number(m.price).toLocaleString('vi-VN')}đ (tồn {m.stock})</option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={item.medicineName}
+                                disabled={isLocked}
+                                onChange={(e) => updateItem(record.appointmentId, idx, { medicineName: e.target.value })}
+                                placeholder="Tên thuốc"
+                                className="flex-1 border border-gray-200 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              />
+                              <input
+                                type="number"
+                                min={1}
+                                value={item.quantity ?? ''}
+                                disabled={isLocked}
+                                onChange={(e) => updateItem(record.appointmentId, idx, { quantity: e.target.value === '' ? null : Number(e.target.value) })}
+                                placeholder="SL"
+                                title="Số lượng phát cho chủ nuôi"
+                                className="w-20 border border-gray-200 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              />
+                              {!isLocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeItem(record.appointmentId, idx)}
+                                  className="self-start sm:self-center p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition"
+                                  title="Xóa thuốc"
+                                >
+                                  <X size={16} />
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              disabled={isLocked}
+                              value={item.usageNote}
+                              onChange={(e) => updateItem(record.appointmentId, idx, { usageNote: e.target.value })}
+                              placeholder="Cách dùng: 1 viên/lần, 1 lần/tháng, 3 tháng liên tục..."
+                              className="w-full border border-gray-200 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                            />
+                          </div>
+                        ))}
+                        {!isLocked && (
+                          <button
+                            type="button"
+                            onClick={() => addItem(record.appointmentId)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-dashed border-violet-300 text-violet-700 rounded-xl text-sm font-semibold hover:bg-violet-50 transition"
+                          >
+                            <Plus size={14} /> Thêm thuốc
+                          </button>
+                        )}
+                      </div>
                       <textarea
                         rows={2}
                         value={form.prescription}
                         onChange={(e) => updateField(record.appointmentId, 'prescription', e.target.value)}
-                        placeholder="Tên thuốc, liều lượng, cách dùng..."
-                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        placeholder="Ghi chú đơn thuốc (tùy chọn)..."
+                        className="mt-2 w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                       />
                     </FormField>
 

@@ -47,7 +47,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     try {
       setLoading(true);
-      const response = await cartApi.getCart(user.id);
+      const response = await cartApi.getCart();
 
       // Convert response sang CartItem[]
       const cartItems: CartItem[] = response.items.map(item => ({
@@ -79,7 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       setLoading(true);
       setLoadingProductId(product.id);
-      const response = await cartApi.addItem(user.id, product.id, quantity);
+      const response = await cartApi.addItem(product.id, quantity);
 
       // Update state từ response
       const cartItems: CartItem[] = response.items.map(item => ({
@@ -109,7 +109,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems(prev => prev.filter(item => item.product.id !== productId));
 
     try {
-      await cartApi.removeItem(user.id, productId);
+      await cartApi.removeItem(productId);
     } catch (error) {
       console.error('Failed to remove item:', error);
       // Rollback nếu API lỗi
@@ -135,7 +135,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     ));
 
     try {
-      const response = await cartApi.updateQuantity(user.id, productId, quantity);
+      const response = await cartApi.updateQuantity(productId, quantity);
       // Đồng bộ lại với server sau khi API thành công
       const cartItems: CartItem[] = response.items.map(item => ({
         product: item.product,

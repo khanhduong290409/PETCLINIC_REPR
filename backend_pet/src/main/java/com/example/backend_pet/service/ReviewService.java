@@ -2,8 +2,10 @@ package com.example.backend_pet.service;
 
 import com.example.backend_pet.dto.ReviewRequest;
 import com.example.backend_pet.dto.ReviewResponse;
+import com.example.backend_pet.entity.Appointment;
 import com.example.backend_pet.entity.Review;
 import com.example.backend_pet.entity.User;
+import com.example.backend_pet.repository.AppointmentRepository;
 import com.example.backend_pet.repository.ReviewRepository;
 import com.example.backend_pet.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,8 +20,15 @@ public class ReviewService {
 
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
+    private final AppointmentRepository appointmentRepository;
 
     public ReviewResponse createReview(ReviewRequest request) {
+        // Chỉ chủ lịch khám đã khám xong mới được đánh giá
+        boolean completed = appointmentRepository.existsByUserIdAndBookingCodeAndStatus(
+                request.getUserId(), request.getBookingCode(), Appointment.AppointmentStatus.COMPLETED);
+        if (!completed) {
+            throw new RuntimeException("Chỉ đánh giá được lịch khám của bạn sau khi đã khám xong");
+        }
         if (reviewRepository.existsByUserIdAndBookingCode(request.getUserId(), request.getBookingCode())) {
             throw new RuntimeException("Bạn đã đánh giá lịch khám này rồi");
         }

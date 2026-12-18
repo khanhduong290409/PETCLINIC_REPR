@@ -19,7 +19,9 @@ public class DashboardResponse {
     private long totalAppointments;     // Tổng lịch khám (tất cả thời gian)
     private long todayAppointments;     // Lịch khám hôm nay
     private long totalCustomers;        // Tổng số khách hàng (role=USER)
-    private BigDecimal revenueThisMonth;// Doanh thu tháng này (chỉ đơn DELIVERED)
+    private BigDecimal revenueThisMonth;// Doanh thu tháng này = cửa hàng + dịch vụ khám
+    private BigDecimal shopRevenueThisMonth;    // Cửa hàng: đơn DELIVERED trong tháng
+    private BigDecimal serviceRevenueThisMonth; // Dịch vụ khám: hóa đơn PAID trong tháng (theo ngày thu)
 
     // ── Biểu đồ doanh thu ───────────────────────────────────────────────────
     private List<DailyRevenue> revenueByDay;        // Doanh thu theo ngày/tháng/quý/năm — dùng cho chart đường
@@ -39,7 +41,7 @@ public class DashboardResponse {
     @Builder
     public static class DailyRevenue {
         private String date;        // Nhãn thời gian: "2026-05-15" | "2026-05" | "2026-Q2" | "2026"
-        private BigDecimal revenue; // Doanh thu tương ứng (chỉ đơn DELIVERED)
+        private BigDecimal revenue; // Doanh thu tương ứng (đơn DELIVERED + hóa đơn khám PAID)
     }
 
     @Data

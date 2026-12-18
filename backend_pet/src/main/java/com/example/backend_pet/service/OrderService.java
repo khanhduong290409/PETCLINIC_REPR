@@ -43,6 +43,12 @@ public class OrderService {
         // 3.1. Kiểm tra tồn kho đủ cho từng sản phẩm
         for (CartItem cartItem : cart.getItems()) {
             Product product = cartItem.getProduct();
+            // Phòng trường hợp sản phẩm bị admin chuyển sang thuốc kê đơn sau khi khách đã thêm vào giỏ
+            if (product.requiresPrescription()) {
+                throw new RuntimeException(
+                        "Thuốc \"" + product.getName() + "\" cần bác sĩ kê đơn, vui lòng xóa khỏi giỏ hàng"
+                );
+            }
             if (product.getStock() < cartItem.getQuantity()) {
                 throw new RuntimeException(
                         "Sản phẩm \"" + product.getName() + "\" chỉ còn "

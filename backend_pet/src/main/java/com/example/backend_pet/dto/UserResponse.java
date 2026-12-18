@@ -6,5 +6,6 @@ public record UserResponse(
         String email,
         String phone,
         String role,
-        String status
+        String status,
+        String avatarUrl   // null nếu không đăng nhập Google
 ) {}

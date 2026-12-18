@@ -17,12 +17,15 @@ import {
   Star,
   ChevronLeft,
   ChevronRight,
+  Receipt,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { appointmentApi } from '../api/appointmentApi';
 import { reviewApi } from '../api/reviewApi';
 import type { AppointmentResponse } from '../api/appointmentApi';
 import type { ReviewRequest } from '../api/reviewApi';
+import ConfirmModal from '../components/ConfirmModal';
+import InvoiceModal from '../components/InvoiceModal';
 
 const STATUS_MAP: Record<
   string,
@@ -94,6 +97,14 @@ export default function MyAppointments() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewedCodes, setReviewedCodes] = useState<Set<string>>(new Set());
 
+  // Modal xác nhận hủy lịch + modal báo lỗi
+  const [cancelTarget, setCancelTarget] = useState<BookingGroup | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Hóa đơn khám của lượt đang xem (chỉ lịch đã hoàn thành)
+  const [invoiceBookingCode, setInvoiceBookingCode] = useState<string | null>(null);
+
   useEffect(() => {
     if (user) {
       fetchAppointments();
@@ -104,7 +115,7 @@ export default function MyAppointments() {
   const fetchReviewedCodes = async () => {
     if (!user) return;
     try {
-      const codes = await reviewApi.getReviewedBookingCodes(user.id);
+      const codes = await reviewApi.getReviewedBookingCodes();
       setReviewedCodes(new Set(codes));
     } catch (err) {
       console.error('Failed to fetch reviewed codes:', err);
@@ -128,7 +139,6 @@ export default function MyAppointments() {
     setReviewSubmitting(true);
     try {
       const data: ReviewRequest = {
-        userId: user.id,
         bookingCode: reviewModal.bookingCode,
         rating: reviewRating,
         comment: reviewComment,
@@ -138,7 +148,7 @@ export default function MyAppointments() {
       closeReviewModal();
     } catch (err) {
       console.error('Failed to submit review:', err);
-      alert('Không thể gửi đánh giá. Vui lòng thử lại.');
+      setErrorMessage('Không thể gửi đánh giá. Vui lòng thử lại.');
     } finally {
       setReviewSubmitting(false);
     }
@@ -224,17 +234,24 @@ export default function MyAppointments() {
   const page = Math.min(currentPage, totalPages);
   const paginatedGroups = filteredGroups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const handleCancel = async (group: BookingGroup) => {
-    if (!user) return;
-    const petNames = group.pets.map((p) => p.name).join(', ');
-    if (!confirm(`Bạn có chắc muốn hủy lịch khám cho ${petNames}?`)) return;
+  // Mở modal xác nhận hủy
+  const handleCancel = (group: BookingGroup) => {
+    setCancelTarget(group);
+  };
 
+  const confirmCancel = async () => {
+    if (!user || !cancelTarget) return;
     try {
-      await appointmentApi.cancelAppointment(group.firstAppointmentId);
+      setCancelling(true);
+      await appointmentApi.cancelAppointment(cancelTarget.firstAppointmentId);
+      setCancelTarget(null);
       fetchAppointments();
     } catch (err) {
       console.error('Failed to cancel:', err);
-      alert('Không thể hủy. Vui lòng thử lại.');
+      setCancelTarget(null);
+      setErrorMessage('Không thể hủy. Vui lòng thử lại.');
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -494,6 +511,14 @@ export default function MyAppointments() {
                           <FileText size={14} /> Xem bệnh án
                         </Link>
                       )}
+                      {group.status === 'COMPLETED' && (
+                        <button
+                          onClick={() => setInvoiceBookingCode(group.bookingCode)}
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 px-3 py-1.5 rounded-lg transition"
+                        >
+                          <Receipt size={14} /> Hóa đơn
+                        </button>
+                      )}
                       {group.status === 'COMPLETED' &&
                         (reviewedCodes.has(group.bookingCode) ? (
                           <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg">
@@ -562,6 +587,34 @@ export default function MyAppointments() {
               </div>
             )}
           </div>
+        )}
+
+        <ConfirmModal
+          open={cancelTarget !== null}
+          title="Hủy lịch khám"
+          message={
+            cancelTarget &&
+            `Bạn có chắc muốn hủy lịch khám cho ${cancelTarget.pets.map((p) => p.name).join(', ')}?`
+          }
+          confirmLabel="Hủy lịch"
+          cancelLabel="Giữ lịch"
+          loading={cancelling}
+          onConfirm={confirmCancel}
+          onCancel={() => setCancelTarget(null)}
+        />
+
+        <ConfirmModal
+          open={errorMessage !== null}
+          title="Có lỗi xảy ra"
+          message={errorMessage}
+          confirmLabel="Đóng"
+          cancelLabel={null}
+          onConfirm={() => setErrorMessage(null)}
+          onCancel={() => setErrorMessage(null)}
+        />
+
+        {invoiceBookingCode && (
+          <InvoiceModal bookingCode={invoiceBookingCode} onClose={() => setInvoiceBookingCode(null)} />
         )}
 
         {/* Modal đánh giá */}

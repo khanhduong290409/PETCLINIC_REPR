@@ -82,13 +82,7 @@ export function MedicalRecordCard({
           colorClass="border-sky-200 bg-sky-50 text-sky-900"
           emptyText="Chưa có thông tin điều trị"
         />
-        <MedicalSection
-          icon={<Pill size={16} className="text-violet-500" />}
-          label="Đơn thuốc"
-          value={record.prescription}
-          colorClass="border-violet-200 bg-violet-50 text-violet-900"
-          emptyText="Không có đơn thuốc"
-        />
+        <PrescriptionSection record={record} />
         {record.notes && (
           <MedicalSection
             icon={<FileText size={16} className="text-amber-500" />}
@@ -150,6 +144,48 @@ export function MedicalRecordCard({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Đơn thuốc: danh sách dòng thuốc (nếu có) + ghi chú/đơn dạng text cũ
+function PrescriptionSection({ record }: { record: MedicalResponse }) {
+  const items = record.prescriptionItems ?? [];
+  if (items.length === 0) {
+    return (
+      <MedicalSection
+        icon={<Pill size={16} className="text-violet-500" />}
+        label="Đơn thuốc"
+        value={record.prescription}
+        colorClass="border-violet-200 bg-violet-50 text-violet-900"
+        emptyText="Không có đơn thuốc"
+      />
+    );
+  }
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-2">
+        <Pill size={16} className="text-violet-500" />
+        <p className="text-sm font-semibold text-gray-700">Đơn thuốc</p>
+      </div>
+      <ul className="space-y-2">
+        {items.map((item, idx) => (
+          <li key={idx} className="border border-violet-200 bg-violet-50 text-violet-900 rounded-lg px-4 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-sm font-semibold">{idx + 1}. {item.medicineName}</p>
+              {item.quantity != null && (
+                <span className="text-xs font-semibold bg-white ring-1 ring-violet-200 px-2 py-0.5 rounded-md shrink-0">
+                  SL: {item.quantity}
+                </span>
+              )}
+            </div>
+            {item.usageNote && <p className="text-sm mt-1 whitespace-pre-wrap">{item.usageNote}</p>}
+          </li>
+        ))}
+      </ul>
+      {record.prescription && (
+        <p className="text-sm text-violet-900 mt-2 px-1 whitespace-pre-wrap italic">{record.prescription}</p>
+      )}
     </div>
   );
 }

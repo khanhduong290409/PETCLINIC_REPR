@@ -1,6 +1,7 @@
 package com.example.backend_pet.service;
 
 import com.example.backend_pet.dto.PaymentLinkResponse;
+import com.example.backend_pet.entity.Invoice;
 import com.example.backend_pet.entity.Order;
 import com.example.backend_pet.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class PaymentService {
     private String bankCode;
 
     private final OrderRepository orderRepository;
+    private final InvoiceService invoiceService;
 
     // ──────────────────────────────────────────────────────────────
     // Tạo QR VietQR cho đơn hàng
@@ -35,13 +37,30 @@ public class PaymentService {
     // User quét QR → chuyển khoản với nội dung = orderNumber
     // SePay detect giao dịch → gọi webhook về server
     // ──────────────────────────────────────────────────────────────
-    public PaymentLinkResponse createPaymentLink(Long orderId) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+    // userId lấy từ JWT ở controller — chỉ chủ đơn hàng mới tạo được mã QR
+    public PaymentLinkResponse createPaymentLink(Long orderId, Long userId) {
+        Order order = findOwnedOrder(orderId, userId);
+        return buildPaymentLink(order.getId(), order.getOrderNumber(), order.getTotalAmount().intValue());
+    }
 
-        int amount = order.getTotalAmount().intValue();
+    // QR thanh toán hóa đơn khám — cùng tài khoản, nội dung "SEVQR HD{id}"
+    public PaymentLinkResponse createInvoicePaymentLink(Long invoiceId, Long userId) {
+        Invoice invoice = invoiceService.findOwnedInvoice(invoiceId, userId);
+        if (invoice.getPaymentStatus() == Invoice.PaymentStatus.PAID) {
+            throw new RuntimeException("Hóa đơn này đã thanh toán");
+        }
+        return buildPaymentLink(invoice.getId(), invoice.getInvoiceNumber(), invoice.getTotalAmount().intValue());
+    }
+
+    public String checkInvoicePaymentStatus(Long invoiceId, Long userId) {
+        Invoice invoice = invoiceService.findOwnedInvoice(invoiceId, userId);
+        return invoice.getPaymentStatus().name();
+    }
+
+    // Dùng chung cho đơn hàng (ORD{id}) và hóa đơn khám (HD{id})
+    private PaymentLinkResponse buildPaymentLink(Long id, String code, int amount) {
         // Vietinbank yêu cầu nội dung phải bắt đầu bằng SEVQR thì SePay mới detect được
-        String content = "SEVQR " + order.getOrderNumber();
+        String content = "SEVQR " + code;
 
         // Tạo URL ảnh QR từ VietQR (free, không cần đăng ký)
         // Format: https://img.vietqr.io/image/{bankCode}-{accountNumber}-{template}.png
@@ -54,12 +73,12 @@ public class PaymentService {
         //    // VD: https://img.vietqr.io/image/ICB-1234567890-compact2.png?amount=150000&addInfo=SEVQR+ORD-xxx
 
         return PaymentLinkResponse.builder()
-                .orderCode(order.getId())
+                .orderCode(id)
                 .qrCode(qrUrl)
                 .checkoutUrl(qrUrl)
-                .paymentLinkId(order.getOrderNumber())
+                .paymentLinkId(code)
                 .paymentStatus("PENDING")
-                .orderNumber(order.getOrderNumber())
+                .orderNumber(code)
                 .transferContent(content)
                 .accountNumber(accountNumber)
                 .bankName(bankCode)
@@ -93,12 +112,15 @@ public class PaymentService {
 
         int transferAmount = Integer.parseInt(amountObj.toString());
 
-        // Tách orderNumber từ content "SEVQR ORD123" → "ORD123"
-        String orderNumber = java.util.Arrays.stream(content.split("\\s+"))
-                .filter(part -> part.startsWith("ORD"))
-                .findFirst()
-                .orElse(null);
+        // Hóa đơn khám: content "SEVQR HD12" → "HD12"
+        String invoiceNumber = findCodeWithPrefix(content, "HD");
+        if (invoiceNumber != null) {
+            invoiceService.markPaidByTransfer(invoiceNumber, transferAmount);
+            return;
+        }
 
+        // Đơn hàng: content "SEVQR ORD123" → "ORD123"
+        String orderNumber = findCodeWithPrefix(content, "ORD");
         if (orderNumber == null) return;
 
         // Query thẳng vào DB thay vì load toàn bộ rồi filter
@@ -115,9 +137,30 @@ public class PaymentService {
     // Kiểm tra trạng thái thanh toán của đơn hàng (dùng cho polling)
     // SePay không có API check status → đọc thẳng từ DB
     // ──────────────────────────────────────────────────────────────
-    public String checkPaymentStatus(long orderId) {
-        return orderRepository.findById(orderId)
-                .map(order -> order.getPaymentStatus().name())
-                .orElse("NOT_FOUND");
+    public String checkPaymentStatus(long orderId, Long userId) {
+        Order order = findOwnedOrder(orderId, userId);
+        return order.getPaymentStatus().name();
+    }
+
+    // Tìm từ bắt đầu bằng prefix (HD / ORD) và theo sau là số trong nội dung chuyển khoản
+    private String findCodeWithPrefix(String content, String prefix) {
+        for (String part : content.split("\\s+")) {
+            String upper = part.toUpperCase();
+            if (upper.startsWith(prefix) && upper.length() > prefix.length()
+                    && upper.substring(prefix.length()).chars().allMatch(Character::isDigit)) {
+                return upper;
+            }
+        }
+        return null;
+    }
+
+    // Lấy đơn hàng và kiểm tra đơn thuộc user đang đăng nhập
+    private Order findOwnedOrder(Long orderId, Long userId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+        if (!order.getUser().getId().equals(userId)) {
+            throw new RuntimeException("Unauthorized");
+        }
+        return order;
     }
 }

@@ -13,19 +13,23 @@ import BookAppointment from "./pages/BookAppointment";
 import MyAppointments from "./pages/MyAppointments";
 import AdminAppointments from "./pages/admin/AdminAppointments";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminInvoices from "./pages/admin/AdminInvoices";
 import AdminServices from "./pages/admin/AdminServices";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminTimeSlots from "./pages/admin/AdminTimeSlots";
 import DoctorAppointments from "./pages/doctor/DoctorAppointments";
 import MedicalRecord from "./pages/doctor/MedicalRecord";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import OAuth2Callback from "./pages/OAuth2Callback";
 import Profile from "./pages/Profile";
+import AiDiagnosis from "./pages/AiDiagnosis";
 import { CartProvider } from "./contexts/CartContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ToastProvider } from "./contexts/ToastContext";
+import { NotificationProvider } from "./contexts/NotificationContext";
 import "./index.css"
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -35,7 +39,8 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Home /> },
-      { path: "products", element: <Products /> },
+      { path: "products", element: <Products key="shop" /> },
+      { path: "medicines", element: <Products key="medicine" mode="medicine" /> },
       { path: "products/:id", element: <ProductDetail /> },
       { path: "checkout", element: <Checkout /> },
       { path: "orders", element: <Orders /> },//lich su don hang
@@ -46,14 +51,30 @@ const router = createBrowserRouter([
       { path: "appointments", element: <MyAppointments /> },
       { path: "appointments/:bookingCode/records", element: <AppointmentMedicalRecords /> },
       { path: "profile", element: <Profile /> },
+      // Chẩn đoán AI — bắt buộc đăng nhập (QĐ-15). Bác sĩ dùng trang riêng có đủ ô chỉ số (QĐ-18)
+      { path: "ai-diagnosis", element: (
+        <ProtectedRoute allowedRoles={['USER', 'ADMIN']}>
+          <AiDiagnosis forDoctor={false} />
+        </ProtectedRoute>
+      ) },
       { path: "admin/appointments", element: (
         <ProtectedRoute allowedRoles={['ADMIN']}>
           <AdminAppointments />
         </ProtectedRoute>
       ) },
+      { path: "admin/time-slots", element: (
+        <ProtectedRoute allowedRoles={['ADMIN']}>
+          <AdminTimeSlots />
+        </ProtectedRoute>
+      ) },
       { path: "admin/products", element: (
         <ProtectedRoute allowedRoles={['ADMIN']}>
-          <AdminProducts />
+          <AdminProducts key="shop" />
+        </ProtectedRoute>
+      ) },
+      { path: "admin/medicines", element: (
+        <ProtectedRoute allowedRoles={['ADMIN']}>
+          <AdminProducts key="medicine" mode="medicine" />
         </ProtectedRoute>
       ) },
       { path: "admin/services", element: (
@@ -71,6 +92,11 @@ const router = createBrowserRouter([
           <AdminOrders />
         </ProtectedRoute>
       ) },
+      { path: "admin/invoices", element: (
+        <ProtectedRoute allowedRoles={['ADMIN']}>
+          <AdminInvoices />
+        </ProtectedRoute>
+      ) },
       { path: "admin/dashboard", element: (
         <ProtectedRoute allowedRoles={['ADMIN']}>
           <AdminDashboard />
@@ -81,7 +107,22 @@ const router = createBrowserRouter([
           <DoctorAppointments />
         </ProtectedRoute>
       ) },
-      { path: "doctor/medical/:bookingCode", element: 
+      { path: "doctor/ai-diagnosis", element: (
+        <ProtectedRoute allowedRoles={['DOCTOR']}>
+          <AiDiagnosis forDoctor />
+        </ProtectedRoute>
+      ) },
+      { path: "doctor/medicines", element: (
+        <ProtectedRoute allowedRoles={['DOCTOR']}>
+          <AdminProducts key="doctor-medicine" mode="medicine" readOnly />
+        </ProtectedRoute>
+      ) },
+      { path: "doctor/profile", element: (
+        <ProtectedRoute allowedRoles={['DOCTOR']}>
+          <Profile />
+        </ProtectedRoute>
+      ) },
+      { path: "doctor/medical/:bookingCode", element:
       (
         <ProtectedRoute allowedRoles={['DOCTOR']}>
           <MedicalRecord />
@@ -101,9 +142,11 @@ export default function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <CartProvider>
-          <RouterProvider router={router} />
-        </CartProvider>
+        <NotificationProvider>
+          <CartProvider>
+            <RouterProvider router={router} />
+          </CartProvider>
+        </NotificationProvider>
       </AuthProvider>
     </ToastProvider>
   );

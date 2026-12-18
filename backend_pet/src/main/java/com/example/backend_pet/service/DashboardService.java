@@ -2,9 +2,11 @@ package com.example.backend_pet.service;
 
 import com.example.backend_pet.dto.DashboardResponse;
 import com.example.backend_pet.entity.Appointment;
+import com.example.backend_pet.entity.Invoice;
 import com.example.backend_pet.entity.Order;
 import com.example.backend_pet.entity.User;
 import com.example.backend_pet.repository.AppointmentRepository;
+import com.example.backend_pet.repository.InvoiceRepository;
 import com.example.backend_pet.repository.OrderRepository;
 import com.example.backend_pet.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,38 @@ public class DashboardService {
     private final OrderRepository orderRepository;
     private final AppointmentRepository appointmentRepository;
     private final UserRepository userRepository;
+    private final InvoiceRepository invoiceRepository;
+
+    // Một khoản doanh thu: đơn hàng DELIVERED (tính theo ngày đặt) hoặc hóa đơn khám PAID (tính theo ngày thu tiền)
+    private record RevenueEntry(LocalDateTime time, BigDecimal amount) {}
+
+    private List<RevenueEntry> shopRevenueEntries() {
+        List<RevenueEntry> entries = new ArrayList<>();
+        for (Order order : orderRepository.findAll()) {
+            if (order.getStatus() == Order.OrderStatus.DELIVERED) {
+                entries.add(new RevenueEntry(order.getCreatedAt(), order.getTotalAmount()));
+            }
+        }
+        return entries;
+    }
+
+    private List<RevenueEntry> serviceRevenueEntries() {
+        List<RevenueEntry> entries = new ArrayList<>();
+        for (Invoice invoice : invoiceRepository.findByPaymentStatus(Invoice.PaymentStatus.PAID)) {
+            entries.add(new RevenueEntry(invoice.getPaidAt(), invoice.getTotalAmount()));
+        }
+        return entries;
+    }
+
+    private BigDecimal sumSince(List<RevenueEntry> entries, LocalDateTime from) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (RevenueEntry entry : entries) {
+            if (!entry.time().isBefore(from)) {
+                total = total.add(entry.amount());
+            }
+        }
+        return total;
+    }
 
     /**
      * GET /api/admin/dashboard — trả về toàn bộ data cho trang Dashboard Admin.
@@ -52,33 +86,17 @@ public class DashboardService {
 
         long totalCustomers    = userRepository.findByRole(User.Role.USER).size(); // Thẻ "Tổng khách hàng"
 
-        // Thẻ "Doanh thu tháng này" — chỉ tính đơn DELIVERED trong tháng hiện tại
-        BigDecimal revenueThisMonth = allOrders.stream()
-                .filter(o -> !o.getCreatedAt().isBefore(startOfMonth)
-                        && o.getStatus() == Order.OrderStatus.DELIVERED)
-                .map(Order::getTotalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Thẻ "Doanh thu tháng này" = cửa hàng (đơn DELIVERED) + dịch vụ khám (hóa đơn PAID)
+        List<RevenueEntry> shopEntries = shopRevenueEntries();
+        List<RevenueEntry> serviceEntries = serviceRevenueEntries();
+        BigDecimal shopRevenueThisMonth = sumSince(shopEntries, startOfMonth);
+        BigDecimal serviceRevenueThisMonth = sumSince(serviceEntries, startOfMonth);
+        BigDecimal revenueThisMonth = shopRevenueThisMonth.add(serviceRevenueThisMonth);
 
         // ── Biểu đồ doanh thu 30 ngày (chart đường) ──────────────────────────
-        // Map: ngày → tổng doanh thu trong ngày đó (chỉ đơn DELIVERED)
-        LocalDate thirtyDaysAgo = today.minusDays(29);
-        Map<LocalDate, BigDecimal> revenueMap = allOrders.stream()
-                .filter(o -> !o.getCreatedAt().toLocalDate().isBefore(thirtyDaysAgo)
-                        && o.getStatus() == Order.OrderStatus.DELIVERED)
-                .collect(Collectors.groupingBy(
-                        o -> o.getCreatedAt().toLocalDate(),
-                        Collectors.reducing(BigDecimal.ZERO, Order::getTotalAmount, BigDecimal::add)
-                ));
-
-        // Đảm bảo đủ 30 điểm ngày, mỗi điểm ngày trả về tổng thu nhập ngày đó
-        List<DashboardResponse.DailyRevenue> revenueByDay = new ArrayList<>();
-        for (int i = 29; i >= 0; i--) {
-            LocalDate date = today.minusDays(i);
-            revenueByDay.add(DashboardResponse.DailyRevenue.builder()
-                    .date(date.toString())
-                    .revenue(revenueMap.getOrDefault(date, BigDecimal.ZERO))//.getOrDefault giống get trong map nhưng dùng orDefault vì 
-                    .build());//nó trả về 0 nếu ko tìm được value trong key đó 
-        }
+        List<RevenueEntry> allEntries = new ArrayList<>(shopEntries);
+        allEntries.addAll(serviceEntries);
+        List<DashboardResponse.DailyRevenue> revenueByDay = revenueByDay(allEntries);
 
         // ── Biểu đồ tròn: trạng thái đơn hàng ───────────────────────────────
         // Mỗi phần tử = { status: "PENDING", count: 12 } → hiển thị pie chart
@@ -167,6 +185,8 @@ flatMap → [ItemA, ItemB, ItemC, ItemD, ItemE]
                 .todayAppointments(todayAppointments)
                 .totalCustomers(totalCustomers)
                 .revenueThisMonth(revenueThisMonth)
+                .shopRevenueThisMonth(shopRevenueThisMonth)
+                .serviceRevenueThisMonth(serviceRevenueThisMonth)
                 .revenueByDay(revenueByDay)
                 .orderStatusCounts(orderStatusCounts)
                 .appointmentStatusCounts(appointmentStatusCounts)
@@ -185,27 +205,26 @@ flatMap → [ItemA, ItemB, ItemC, ItemD, ItemE]
      * period="year"    → từ năm đầu tiên có đơn đến nay
      */
     public List<DashboardResponse.DailyRevenue> getRevenue(String period) {
-        List<Order> delivered = orderRepository.findAll().stream()
-                .filter(o -> o.getStatus() == Order.OrderStatus.DELIVERED)
-                .collect(Collectors.toList());
+        List<RevenueEntry> entries = shopRevenueEntries();
+        entries.addAll(serviceRevenueEntries());
 
         return switch (period) {
-            case "month"   -> revenueByMonth(delivered);
-            case "quarter" -> revenueByQuarter(delivered);
-            case "year"    -> revenueByYear(delivered);
-            default        -> revenueByDay(delivered); // mặc định = "day"
+            case "month"   -> revenueByMonth(entries);
+            case "quarter" -> revenueByQuarter(entries);
+            case "year"    -> revenueByYear(entries);
+            default        -> revenueByDay(entries); // mặc định = "day"
         };
     }
 
     // Doanh thu 30 ngày gần nhất — mỗi điểm = 1 ngày
-    private List<DashboardResponse.DailyRevenue> revenueByDay(List<Order> orders) {
+    private List<DashboardResponse.DailyRevenue> revenueByDay(List<RevenueEntry> entries) {
         LocalDate today = LocalDate.now();
         LocalDate from = today.minusDays(29);
-        Map<LocalDate, BigDecimal> map = orders.stream()
-                .filter(o -> !o.getCreatedAt().toLocalDate().isBefore(from))
+        Map<LocalDate, BigDecimal> map = entries.stream()
+                .filter(o -> !o.time().toLocalDate().isBefore(from))
                 .collect(Collectors.groupingBy(
-                        o -> o.getCreatedAt().toLocalDate(),
-                        Collectors.reducing(BigDecimal.ZERO, Order::getTotalAmount, BigDecimal::add)
+                        o -> o.time().toLocalDate(),
+                        Collectors.reducing(BigDecimal.ZERO, RevenueEntry::amount, BigDecimal::add)
                 ));
         List<DashboardResponse.DailyRevenue> result = new ArrayList<>();
         for (int i = 29; i >= 0; i--) {
@@ -216,17 +235,17 @@ flatMap → [ItemA, ItemB, ItemC, ItemD, ItemE]
     }
 
     // Doanh thu 12 tháng gần nhất — mỗi điểm = 1 tháng (label: "2026-05")
-    private List<DashboardResponse.DailyRevenue> revenueByMonth(List<Order> orders) {
+    private List<DashboardResponse.DailyRevenue> revenueByMonth(List<RevenueEntry> entries) {
         YearMonth current = YearMonth.now();
         YearMonth from = current.minusMonths(11);
-        Map<YearMonth, BigDecimal> map = orders.stream()
+        Map<YearMonth, BigDecimal> map = entries.stream()
                 .filter(o -> {
-                    YearMonth ym = YearMonth.from(o.getCreatedAt());
+                    YearMonth ym = YearMonth.from(o.time());
                     return !ym.isBefore(from);
                 })
                 .collect(Collectors.groupingBy(
-                        o -> YearMonth.from(o.getCreatedAt()),
-                        Collectors.reducing(BigDecimal.ZERO, Order::getTotalAmount, BigDecimal::add)
+                        o -> YearMonth.from(o.time()),
+                        Collectors.reducing(BigDecimal.ZERO, RevenueEntry::amount, BigDecimal::add)
                 ));
         List<DashboardResponse.DailyRevenue> result = new ArrayList<>();
         for (int i = 11; i >= 0; i--) {
@@ -237,7 +256,7 @@ flatMap → [ItemA, ItemB, ItemC, ItemD, ItemE]
     }
 
     // Doanh thu 8 quý gần nhất — mỗi điểm = 1 quý (label: "2026-Q2")
-    private List<DashboardResponse.DailyRevenue> revenueByQuarter(List<Order> orders) {
+    private List<DashboardResponse.DailyRevenue> revenueByQuarter(List<RevenueEntry> entries) {
         LocalDate today = LocalDate.now();
         List<String> labels = new ArrayList<>();
         for (int i = 7; i >= 0; i--) {
@@ -246,14 +265,14 @@ flatMap → [ItemA, ItemB, ItemC, ItemD, ItemE]
             String label = d.getYear() + "-Q" + q;
             if (!labels.contains(label)) labels.add(label);
         }
-        Map<String, BigDecimal> map = orders.stream()
+        Map<String, BigDecimal> map = entries.stream()
                 .collect(Collectors.groupingBy(
                         o -> {
-                            LocalDate d = o.getCreatedAt().toLocalDate();
+                            LocalDate d = o.time().toLocalDate();
                             int q = (d.getMonthValue() - 1) / 3 + 1;
                             return d.getYear() + "-Q" + q;
                         },
-                        Collectors.reducing(BigDecimal.ZERO, Order::getTotalAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, RevenueEntry::amount, BigDecimal::add)
                 ));
         return labels.stream()
                 .map(label -> build(label, map.getOrDefault(label, BigDecimal.ZERO)))
@@ -261,12 +280,12 @@ flatMap → [ItemA, ItemB, ItemC, ItemD, ItemE]
     }
 
     // Doanh thu theo năm — từ năm đầu tiên có đơn đến năm hiện tại (label: "2025")
-    private List<DashboardResponse.DailyRevenue> revenueByYear(List<Order> orders) {
+    private List<DashboardResponse.DailyRevenue> revenueByYear(List<RevenueEntry> entries) {
         int currentYear = LocalDate.now().getYear();
-        Map<Integer, BigDecimal> map = orders.stream()
+        Map<Integer, BigDecimal> map = entries.stream()
                 .collect(Collectors.groupingBy(
-                        o -> o.getCreatedAt().getYear(),
-                        Collectors.reducing(BigDecimal.ZERO, Order::getTotalAmount, BigDecimal::add)
+                        o -> o.time().getYear(),
+                        Collectors.reducing(BigDecimal.ZERO, RevenueEntry::amount, BigDecimal::add)
                 ));
         int minYear = map.isEmpty() ? currentYear : Collections.min(map.keySet());
         List<DashboardResponse.DailyRevenue> result = new ArrayList<>();

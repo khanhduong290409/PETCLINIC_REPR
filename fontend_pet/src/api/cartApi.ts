@@ -16,16 +16,16 @@ export interface CartItemResponse {
 }
 
 export const cartApi = {
-  async getCart(userId: number): Promise<CartResponse> {
-    const response = await fetch(`${API_BASE_URL}/cart?userId=${userId}`, {
+  async getCart(): Promise<CartResponse> {
+    const response = await fetch(`${API_BASE_URL}/cart`, {
       headers: getAuthHeaders(),
     });
     if (!response.ok) throw new Error('Failed to fetch cart');
     return response.json();
   },
 
-  async addItem(userId: number, productId: number, quantity: number): Promise<CartResponse> {
-    const response = await fetch(`${API_BASE_URL}/cart/items?userId=${userId}`, {
+  async addItem(productId: number, quantity: number): Promise<CartResponse> {
+    const response = await fetch(`${API_BASE_URL}/cart/items`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ productId, quantity }),
@@ -34,8 +34,8 @@ export const cartApi = {
     return response.json();
   },
 
-  async updateQuantity(userId: number, productId: number, quantity: number): Promise<CartResponse> {
-    const response = await fetch(`${API_BASE_URL}/cart/items/${productId}?userId=${userId}`, {
+  async updateQuantity(productId: number, quantity: number): Promise<CartResponse> {
+    const response = await fetch(`${API_BASE_URL}/cart/items/${productId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ productId, quantity }),
@@ -44,8 +44,8 @@ export const cartApi = {
     return response.json();
   },
 
-  async removeItem(userId: number, productId: number): Promise<CartResponse> {
-    const response = await fetch(`${API_BASE_URL}/cart/items/${productId}?userId=${userId}`, {
+  async removeItem(productId: number): Promise<CartResponse> {
+    const response = await fetch(`${API_BASE_URL}/cart/items/${productId}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });
@@ -53,8 +53,8 @@ export const cartApi = {
     return response.json();
   },
 
-  async clearCart(userId: number): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/cart?userId=${userId}`, {
+  async clearCart(): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/cart`, {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });

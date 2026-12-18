@@ -5,12 +5,17 @@ import { useEffect, useState } from "react";
 import { productApi } from "../../api/productApi";
 import ProductCard from "../features/products/ProductCard";
 import type { Product } from "../../types";
+import { CATEGORY_PRESCRIPTION } from "../../utils/category";
 
 export default function FeaturedProducts() {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
 
   useEffect(() => {
-    productApi.getAll().then(products => setFeaturedProducts(products.slice(0, 4)));
+    productApi.getAll().then(products => {
+      // Thuốc kê đơn không hiện cho khách
+      const forSale = products.filter(p => p.category !== CATEGORY_PRESCRIPTION);
+      setFeaturedProducts(forSale.slice(0, 4));
+    });
   }, []);
 
   return (

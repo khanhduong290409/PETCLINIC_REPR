@@ -24,4 +24,7 @@ public class MedicalResponse {
     private String notes;
     private LocalDate followUpDate;
     private List<String> imageUrls;
+    private List<PrescriptionItemDto> prescriptionItems;
+    private List<Long> serviceIds;          // dịch vụ đang gắn với lịch khám của pet
+    private String appointmentStatus;       // COMPLETED → đã lập hóa đơn, khóa dịch vụ + đơn thuốc
 }

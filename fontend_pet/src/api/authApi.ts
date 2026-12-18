@@ -7,8 +7,10 @@ export interface AuthResponse {
   fullName: string;
   phone: string;
   role: string;
+  avatarUrl: string | null;   // ảnh Google, null với tài khoản đăng ký thường
   token: string;
   message: string;
+  needsVerification?: boolean; // true = chưa xác minh email → sang trang nhập mã
 }
 
 export interface LoginRequest {
@@ -38,6 +40,25 @@ export const authApi = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  // Nhập mã OTP 6 số — đúng mã thì backend trả token như đăng nhập
+  async verifyEmail(email: string, code: string): Promise<AuthResponse> {
+    const response = await fetch(`${API_BASE_URL}/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, code }),
+    });
+    return response.json();
+  },
+
+  async resendCode(email: string): Promise<AuthResponse> {
+    const response = await fetch(`${API_BASE_URL}/auth/resend-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
     });
     return response.json();
   },

@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { getHomePathAfterLogin } from '../utils/homePath';
+import EmailVerifyForm from '../components/EmailVerifyForm';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [verifyingEmail, setVerifyingEmail] = useState(false); // tài khoản chưa xác minh email → nhập mã
   const [loading, setLoading] = useState(false);
 
   const [searchParams] = useSearchParams();
@@ -19,13 +22,18 @@ export default function Login() {
     setError('');
     setLoading(true);
 
-    const errorMsg = await login({ email, password });
+    const result = await login({ email, password });
 
-    if (errorMsg) {
-      setError(errorMsg);
+    if (result.needsVerification) {
+      // Đúng mật khẩu nhưng chưa xác minh email → backend đã gửi mã, hiện bước nhập mã ngay tại trang này
+      setVerifyingEmail(true);
+      setLoading(false);
+    } else if (result.error) {
+      setError(result.error);
       setLoading(false);
     } else {
-      navigate('/');
+      // Admin vào thẳng trang quản trị, bác sĩ vào lịch khám, khách về trang chủ
+      navigate(getHomePathAfterLogin());
     }
   };
 
@@ -87,113 +95,121 @@ export default function Login() {
         </div>
 
         <div className="w-full max-w-md">
-          {/* Tiêu đề Form */}
-          <div className="mb-10 text-center lg:text-left mt-8 lg:mt-0">
-            <h2 className="text-3xl font-extrabold text-[#006699] mb-3">Đăng nhập</h2>
-            <p className="text-slate-500 font-medium">Chào mừng bạn quay trở lại hệ thống PawCare!</p>
-          </div>
-
-          {/* Thông báo lỗi */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl mb-6 flex items-start gap-3 animate-pulse">
-              <svg className="w-5 h-5 mt-0.5 flex-shrink-0 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-sm font-medium">{error}</p>
-            </div>
+          {/* Tài khoản chưa xác minh email: nhập mã ngay tại đây */}
+          {verifyingEmail && (
+            <EmailVerifyForm
+              email={email}
+              backLabel="Quay lại đăng nhập"
+              onBack={() => setVerifyingEmail(false)}
+            />
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Input Email */}
-            <div>
-              <label className="block text-sm font-bold text-[#144F5D] mb-1.5">Email của bạn</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
-                  </svg>
-                </div>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006699]/30 focus:border-[#006699] focus:bg-white transition-all text-slate-800"
-                  placeholder="admin@pawcare.com"
-                  required
-                />
-              </div>
+          <div hidden={verifyingEmail}>
+            {/* Tiêu đề Form */}
+            <div className="mb-10 text-center lg:text-left mt-8 lg:mt-0">
+              <h2 className="text-3xl font-extrabold text-[#006699] mb-3">Đăng nhập</h2>
+              <p className="text-slate-500 font-medium">Chào mừng bạn quay trở lại hệ thống PawCare!</p>
             </div>
 
-            {/* Input Mật khẩu */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-sm font-bold text-[#144F5D]">Mật khẩu</label>
-                <Link to="/forgot-password" className="text-sm text-[#006699] hover:text-[#004d73] font-bold hover:underline transition-colors">Quên mật khẩu?</Link>
+            {/* Thông báo lỗi */}
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl mb-6 flex items-start gap-3 animate-pulse">
+                <svg className="w-5 h-5 mt-0.5 flex-shrink-0 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p className="text-sm font-medium">{error}</p>
               </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Input Email */}
+              <div>
+                <label className="block text-sm font-bold text-[#144F5D] mb-1.5">Email của bạn</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
+                    </svg>
+                  </div>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006699]/30 focus:border-[#006699] focus:bg-white transition-all text-slate-800"
+                    placeholder="admin@pawcare.com"
+                    required
+                  />
                 </div>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006699]/30 focus:border-[#006699] focus:bg-white transition-all text-slate-800"
-                  placeholder="••••••••"
-                  required
-                />
               </div>
+
+              {/* Input Mật khẩu */}
+              <div>
+                <label className="block text-sm font-bold text-[#144F5D] mb-1.5">Mật khẩu</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                  </div>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#006699]/30 focus:border-[#006699] focus:bg-white transition-all text-slate-800"
+                    placeholder="••••••••"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Nút Đăng nhập - Đã đồng bộ màu vàng với nút trên Trang chủ */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-[#FFB700] hover:bg-[#e5a400] text-[#144F5D] font-extrabold py-3 rounded-xl transition-all shadow-md shadow-[#FFB700]/20 hover:shadow-lg hover:shadow-[#FFB700]/40 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-4"
+              >
+                {loading ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-[#144F5D]" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Đang xử lý...
+                  </>
+                ) : 'Đăng nhập vào hệ thống'}
+              </button>
+            </form>
+
+            {/* Đường kẻ phân cách */}
+            <div className="mt-8 flex items-center">
+              <div className="flex-1 border-t border-slate-200"></div>
+              <span className="px-4 text-sm text-slate-400 bg-white font-medium">Hoặc tiếp tục với</span>
+              <div className="flex-1 border-t border-slate-200"></div>
             </div>
 
-            {/* Nút Đăng nhập - Đã đồng bộ màu vàng với nút trên Trang chủ */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-[#FFB700] hover:bg-[#e5a400] text-[#144F5D] font-extrabold py-3 rounded-xl transition-all shadow-md shadow-[#FFB700]/20 hover:shadow-lg hover:shadow-[#FFB700]/40 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-4"
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-[#144F5D]" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Đang xử lý...
-                </>
-              ) : 'Đăng nhập vào hệ thống'}
-            </button>
-          </form>
+            {/* Nút đăng nhập Google */}
+            <div className="mt-6">
+              <a
+                href={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/oauth2/authorization/google`}
+                className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 rounded-xl py-3 hover:bg-slate-50 hover:border-slate-300 transition-all text-slate-700 font-bold shadow-sm"
+              >
+                <img
+                  src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                  alt="Google"
+                  className="w-5 h-5"
+                />
+                Đăng nhập bằng Google
+              </a>
+            </div>
 
-          {/* Đường kẻ phân cách */}
-          <div className="mt-8 flex items-center">
-            <div className="flex-1 border-t border-slate-200"></div>
-            <span className="px-4 text-sm text-slate-400 bg-white font-medium">Hoặc tiếp tục với</span>
-            <div className="flex-1 border-t border-slate-200"></div>
+            {/* Đăng ký */}
+            <p className="text-center mt-10 text-slate-600 font-medium">
+              Bạn chưa có tài khoản?{' '}
+              <Link to="/register" className="text-[#006699] font-bold hover:text-[#004d73] hover:underline transition-colors">
+                Đăng ký ngay
+              </Link>
+            </p>
           </div>
-
-          {/* Nút đăng nhập Google */}
-          <div className="mt-6">
-            <a
-              href={`${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/oauth2/authorization/google`}
-              className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 rounded-xl py-3 hover:bg-slate-50 hover:border-slate-300 transition-all text-slate-700 font-bold shadow-sm"
-            >
-              <img
-                src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-                alt="Google"
-                className="w-5 h-5"
-              />
-              Đăng nhập bằng Google
-            </a>
-          </div>
-
-          {/* Đăng ký */}
-          <p className="text-center mt-10 text-slate-600 font-medium">
-            Bạn chưa có tài khoản?{' '}
-            <Link to="/register" className="text-[#006699] font-bold hover:text-[#004d73] hover:underline transition-colors">
-              Đăng ký ngay
-            </Link>
-          </p>
         </div>
       </div>
     </div>

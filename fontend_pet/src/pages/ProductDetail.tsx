@@ -4,7 +4,7 @@ import { ShoppingCart, ArrowLeft, Minus, Plus, Star, Package, Tag, CheckCircle, 
 import { productApi } from '../api/productApi';
 import { productReviewApi } from '../api/productReviewApi';
 import { useCart } from '../contexts/CartContext';
-import { getCategoryName } from '../utils/category';
+import { CATEGORY_PRESCRIPTION, getCategoryName, isMedicineCategory } from '../utils/category';
 import type { Product } from '../types';
 import type { ProductReviewResponse } from '../api/productReviewApi';
 
@@ -75,6 +75,10 @@ export default function ProductDetail() {
   }
 
   const isOutOfStock = product.stock === 0;
+  const isMedicine = isMedicineCategory(product.category);
+  // Thuốc kê đơn: chỉ xem thông tin, không bán online
+  const isPrescription = product.category === CATEGORY_PRESCRIPTION;
+  const backPath = isMedicine ? '/medicines' : '/products';
   const avgRating = reviews.length > 0 ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null;
 
   return (
@@ -83,11 +87,11 @@ export default function ProductDetail() {
       <div className="bg-white border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-4 py-3">
           <Link
-            to="/products"
+            to={backPath}
             className="inline-flex items-center gap-1.5 text-sm text-sky-600 hover:text-sky-800 font-medium transition-colors"
           >
             <ArrowLeft size={16} />
-            Quay lại danh sách sản phẩm
+            {isMedicine ? 'Quay lại danh mục thuốc' : 'Quay lại danh sách sản phẩm'}
           </Link>
         </div>
       </div>
@@ -161,7 +165,7 @@ export default function ProductDetail() {
                 {product.description && (
                   <div className="mb-5">
                     <p className="text-sm text-gray-400 mb-2 uppercase tracking-wide font-medium">Mô tả sản phẩm</p>
-                    <p className="text-gray-600 leading-relaxed text-sm">{product.description}</p>
+                    <p className="text-gray-600 leading-relaxed text-sm whitespace-pre-line">{product.description}</p>
                   </div>
                 )}
 
@@ -183,8 +187,24 @@ export default function ProductDetail() {
                 </div>
               </div>
 
+              {/* Thuốc kê đơn: thay nút mua bằng hướng dẫn đặt lịch khám */}
+              {isPrescription && (
+                <div className="rounded-xl bg-rose-50 ring-1 ring-rose-100 p-4">
+                  <p className="font-semibold text-rose-700 text-sm">Thuốc này cần bác sĩ kê đơn</p>
+                  <p className="text-rose-600 text-xs mt-1">
+                    Vui lòng đặt lịch khám, bác sĩ sẽ kê thuốc phù hợp với thú cưng của bạn.
+                  </p>
+                  <Link
+                    to="/book-appointment"
+                    className="inline-block mt-3 text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 px-4 py-2 rounded-lg transition"
+                  >
+                    Đặt lịch khám
+                  </Link>
+                </div>
+              )}
+
               {/* Quantity + Add to cart */}
-              {!isOutOfStock && (
+              {!isOutOfStock && !isPrescription && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-4">
                     {/* Quantity selector */}

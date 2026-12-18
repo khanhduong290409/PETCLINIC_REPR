@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { adminApi, type UserInfo } from '../../api/adminApi';
 import { useToast } from '../../contexts/ToastContext';
+import UserAvatar from '../../components/UserAvatar';
 
 const ROLE_LABEL: Record<string, string> = {
   USER: 'Người dùng',
@@ -37,11 +38,6 @@ const ROLE_ICONS: Record<string, React.ReactNode> = {
 };
 
 // Màu nền avatar theo role (xét nét nhỏ)
-const ROLE_AVATAR_BG: Record<string, string> = {
-  USER: 'from-gray-400 to-gray-500',
-  DOCTOR: 'from-emerald-500 to-teal-600',
-  ADMIN: 'from-sky-500 to-cyan-500',
-};
 
 const PAGE_SIZE = 15;
 
@@ -253,7 +249,6 @@ export default function AdminUsers() {
               <tbody className="divide-y divide-gray-100">
                 {paginated.map((u) => {
                   const isActive = u.status === 'ACTIVE';
-                  const avatarBg = ROLE_AVATAR_BG[u.role] || ROLE_AVATAR_BG.USER;
                   return (
                     <tr key={u.id} className="hover:bg-sky-50/30 transition">
                       <td className="px-4 py-3 text-gray-400 font-mono text-xs">{u.id}</td>
@@ -261,9 +256,11 @@ export default function AdminUsers() {
                       {/* Avatar + Họ tên */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${avatarBg} text-white flex items-center justify-center text-sm font-bold ring-2 ring-white shadow-sm shrink-0`}>
-                            {u.fullName?.[0]?.toUpperCase() || '?'}
-                          </div>
+                          <UserAvatar
+                            avatarUrl={u.avatarUrl}
+                            name={u.fullName}
+                            className="ring-2 ring-white shadow-sm"
+                          />
                           <p className="font-semibold text-gray-800">{u.fullName}</p>
                         </div>
                       </td>

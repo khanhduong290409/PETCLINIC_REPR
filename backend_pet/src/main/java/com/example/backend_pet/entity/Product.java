@@ -17,6 +17,11 @@ import java.math.BigDecimal;
 @Builder
 public class Product extends BaseEntity {
 
+    // Thuốc bán tự do: khách mua online được
+    public static final String CATEGORY_MEDICINE = "medicine";
+    // Thuốc kê đơn: chỉ bác sĩ kê khi khám, khách không tự mua online
+    public static final String CATEGORY_PRESCRIPTION = "prescription";
+
     @NotBlank
     @Column(nullable = false)
     private String name;
@@ -48,4 +53,14 @@ public class Product extends BaseEntity {
     private String volume;
 
     private String material;
+
+    // Không đặt tên kiểu getter (isXxx) để Jackson không tự thêm field này vào JSON
+    public boolean requiresPrescription() {
+        return CATEGORY_PRESCRIPTION.equals(category);
+    }
+
+    // Thuộc danh mục thuốc (bán tự do hoặc kê đơn) — bác sĩ chỉ được kê các sản phẩm này
+    public boolean belongsToMedicineCatalog() {
+        return CATEGORY_MEDICINE.equals(category) || CATEGORY_PRESCRIPTION.equals(category);
+    }
 }

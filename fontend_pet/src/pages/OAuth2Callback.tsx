@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { getHomePathAfterLogin } from '../utils/homePath';
 
 // Trang này không hiển thị gì cả
 // Nhiệm vụ duy nhất: đọc JWT token từ URL, lưu vào AuthContext, rồi chuyển trang
@@ -23,7 +24,7 @@ export default function OAuth2Callback() {
 
     if (token) {
       loginWithToken(token);
-      navigate('/');
+      navigate(getHomePathAfterLogin());
     } else {
       navigate('/login');
     }
