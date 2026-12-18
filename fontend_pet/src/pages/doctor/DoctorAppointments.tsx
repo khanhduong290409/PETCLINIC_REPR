@@ -16,6 +16,8 @@ import {
   Check,
   List,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import DoctorWeekSchedule from './DoctorWeekSchedule';
 import { useAuth } from '../../contexts/AuthContext';
@@ -79,6 +81,9 @@ interface BookingGroup {
   pets: { id: number; name: string; species: string; imageUrl: string }[];
 }
 
+// Số lượt đặt lịch mỗi trang ở chế độ Danh sách
+const PAGE_SIZE = 5;
+
 export default function DoctorAppointments() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -90,6 +95,7 @@ export default function DoctorAppointments() {
   const [completing, setCompleting] = useState<string | null>(null); // bookingCode đang xử lý
   const [confirmGroup, setConfirmGroup] = useState<BookingGroup | null>(null); // group đang chờ xác nhận trong modal
   const [viewMode, setViewMode] = useState<'list' | 'week'>('list');
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     loadAppointments();
@@ -179,6 +185,17 @@ export default function DoctorAppointments() {
       ? bookingGroups
       : bookingGroups.filter((g) => g.status === filterStatus);
 
+  // Phân trang (giống trang Lịch khám của khách)
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(currentPage, totalPages);
+  const paginatedGroups = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Đổi bộ lọc trạng thái thì quay về trang 1
+  const changeFilterStatus = (status: StatusKey) => {
+    setFilterStatus(status);
+    setCurrentPage(1);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -262,7 +279,7 @@ export default function DoctorAppointments() {
               active={filterStatus === tab.key}
               label={tab.label}
               count={tab.count}
-              onClick={() => setFilterStatus(tab.key)}
+              onClick={() => changeFilterStatus(tab.key)}
             />
           ))}
         </div>
@@ -281,7 +298,7 @@ export default function DoctorAppointments() {
             </p>
             {filterStatus !== 'ALL' && (
               <button
-                onClick={() => setFilterStatus('ALL')}
+                onClick={() => changeFilterStatus('ALL')}
                 className="mt-4 text-sm font-semibold text-sky-600 hover:underline"
               >
                 Xem tất cả
@@ -290,7 +307,7 @@ export default function DoctorAppointments() {
           </div>
         ) : (
           <div className="space-y-4">
-            {filtered.map((group) => {
+            {paginatedGroups.map((group) => {
               const status = STATUS_MAP[group.status] || {
                 label: group.status,
                 badge: 'bg-gray-100 text-gray-700',
@@ -425,6 +442,47 @@ export default function DoctorAppointments() {
                 </div>
               );
             })}
+
+            {/* Phân trang (giống trang Lịch khám của khách) */}
+            {totalPages > 1 && (
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 bg-white rounded-2xl ring-1 ring-gray-100 px-4 py-3">
+                <p className="text-xs text-gray-500">
+                  Trang <span className="font-semibold text-gray-700">{page}</span> /{' '}
+                  <span className="font-semibold text-gray-700">{totalPages}</span>
+                </p>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setCurrentPage(page - 1)}
+                    disabled={page === 1}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white text-sm font-medium text-gray-700 transition"
+                  >
+                    <ChevronLeft size={14} /> Trước
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setCurrentPage(p)}
+                      className={`w-9 h-9 rounded-lg border text-sm font-semibold transition ${
+                        page === p
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                          : 'bg-white text-gray-700 border-gray-200 hover:bg-sky-50 hover:border-sky-300'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+
+                  <button
+                    onClick={() => setCurrentPage(page + 1)}
+                    disabled={page === totalPages}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white text-sm font-medium text-gray-700 transition"
+                  >
+                    Sau <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         </>
