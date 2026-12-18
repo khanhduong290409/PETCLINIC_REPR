@@ -20,6 +20,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { appointmentApi } from '../api/appointmentApi';
 import { reviewApi } from '../api/reviewApi';
 import type { AppointmentResponse } from '../api/appointmentApi';
@@ -85,6 +86,7 @@ interface BookingGroup {
 
 export default function MyAppointments() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [appointments, setAppointments] = useState<AppointmentResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKey>('ALL');
@@ -97,10 +99,9 @@ export default function MyAppointments() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewedCodes, setReviewedCodes] = useState<Set<string>>(new Set());
 
-  // Modal xác nhận hủy lịch + modal báo lỗi
+  // Modal xác nhận hủy lịch
   const [cancelTarget, setCancelTarget] = useState<BookingGroup | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Hóa đơn khám của lượt đang xem (chỉ lịch đã hoàn thành)
   const [invoiceBookingCode, setInvoiceBookingCode] = useState<string | null>(null);
@@ -146,9 +147,11 @@ export default function MyAppointments() {
       await reviewApi.createReview(data);
       setReviewedCodes((prev) => new Set([...prev, reviewModal.bookingCode]));
       closeReviewModal();
+      showToast('Cảm ơn bạn đã đánh giá dịch vụ');
     } catch (err) {
+      // Giữ modal đánh giá mở để người dùng gửi lại
       console.error('Failed to submit review:', err);
-      setErrorMessage('Không thể gửi đánh giá. Vui lòng thử lại.');
+      showToast('Không thể gửi đánh giá, vui lòng thử lại', 'error');
     } finally {
       setReviewSubmitting(false);
     }
@@ -162,6 +165,7 @@ export default function MyAppointments() {
       setAppointments(data);
     } catch (err) {
       console.error('Failed to fetch appointments:', err);
+      showToast('Không thể tải danh sách lịch khám', 'error');
     } finally {
       setLoading(false);
     }
@@ -244,12 +248,13 @@ export default function MyAppointments() {
     try {
       setCancelling(true);
       await appointmentApi.cancelAppointment(cancelTarget.firstAppointmentId);
+      showToast(`Đã hủy lịch khám ${cancelTarget.bookingCode}`);
       setCancelTarget(null);
       fetchAppointments();
     } catch (err) {
       console.error('Failed to cancel:', err);
       setCancelTarget(null);
-      setErrorMessage('Không thể hủy. Vui lòng thử lại.');
+      showToast('Không thể hủy lịch khám, vui lòng thử lại', 'error');
     } finally {
       setCancelling(false);
     }
@@ -601,16 +606,6 @@ export default function MyAppointments() {
           loading={cancelling}
           onConfirm={confirmCancel}
           onCancel={() => setCancelTarget(null)}
-        />
-
-        <ConfirmModal
-          open={errorMessage !== null}
-          title="Có lỗi xảy ra"
-          message={errorMessage}
-          confirmLabel="Đóng"
-          cancelLabel={null}
-          onConfirm={() => setErrorMessage(null)}
-          onCancel={() => setErrorMessage(null)}
         />
 
         {invoiceBookingCode && (

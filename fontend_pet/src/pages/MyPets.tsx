@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Pencil, Trash2, X, Camera, FileText, Scale, Calendar, Heart, PawPrint, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { petApi } from '../api/petApi';
 import type { PetResponse, PetRequest } from '../api/petApi';
 import ConfirmModal from '../components/ConfirmModal';
@@ -44,6 +45,7 @@ const EMPTY_FORM = {
 
 export default function MyPets() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [pets, setPets] = useState<PetResponse[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -53,10 +55,9 @@ export default function MyPets() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
 
-  // Modal xác nhận xóa + modal báo lỗi
+  // Modal xác nhận xóa
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   // State cho ảnh upload
@@ -80,6 +81,7 @@ export default function MyPets() {
       setPets(data);
     } catch (err) {
       console.error('Failed to fetch pets:', err);
+      showToast('Không thể tải danh sách thú cưng', 'error');
     } finally {
       setLoading(false);
     }
@@ -196,14 +198,17 @@ export default function MyPets() {
 
       if (editingPetId) {
         await petApi.updatePet(editingPetId, petData);
+        showToast(`Đã cập nhật thông tin ${petData.name}`);
       } else {
         await petApi.createPet(petData);
+        showToast(`Đã thêm ${petData.name} vào danh sách`);
       }
       closeForm();
       fetchPets();
     } catch (err) {
+      // Giữ form mở để người dùng sửa và thử lại
       console.error('Failed to save pet:', err);
-      setError('Không thể lưu. Vui lòng thử lại.');
+      showToast('Không thể lưu thông tin thú cưng, vui lòng thử lại', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -219,12 +224,13 @@ export default function MyPets() {
     try {
       setDeleting(true);
       await petApi.deletePet(deleteTarget.id);
+      showToast(`Đã xóa ${deleteTarget.name}`);
       setDeleteTarget(null);
       fetchPets();
     } catch (err) {
       console.error('Failed to delete pet:', err);
       setDeleteTarget(null);
-      setErrorMessage('Không thể xóa. Vui lòng thử lại.');
+      showToast('Không thể xóa thú cưng, vui lòng thử lại', 'error');
     } finally {
       setDeleting(false);
     }
@@ -290,16 +296,6 @@ export default function MyPets() {
         loading={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
-      />
-
-      <ConfirmModal
-        open={errorMessage !== null}
-        title="Có lỗi xảy ra"
-        message={errorMessage}
-        confirmLabel="Đóng"
-        cancelLabel={null}
-        onConfirm={() => setErrorMessage(null)}
-        onCancel={() => setErrorMessage(null)}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

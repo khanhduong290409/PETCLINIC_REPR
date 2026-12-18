@@ -14,10 +14,10 @@ import {
   Plus,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import { adminApi } from '../../api/adminApi';
 import type { AdminAppointment, DoctorInfo } from '../../api/adminApi';
 import WalkInAppointmentModal from './WalkInAppointmentModal';
-import ConfirmModal from '../../components/ConfirmModal';
 
 const STATUS_OPTIONS = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
@@ -62,6 +62,7 @@ interface AdminBookingGroup {
 
 export default function AdminAppointments() {
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
   const [doctors, setDoctors] = useState<DoctorInfo[]>([]);
@@ -69,8 +70,6 @@ export default function AdminAppointments() {
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [showWalkInModal, setShowWalkInModal] = useState(false);
-  // Lỗi từ backend (slot đầy, bác sĩ trùng giờ...) — hiện bằng modal
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -87,6 +86,7 @@ export default function AdminAppointments() {
       setDoctors(docs);
     } catch (err) {
       console.error(err);
+      showToast('Không thể tải danh sách lịch khám', 'error');
     } finally {
       setLoading(false);
     }
@@ -162,6 +162,7 @@ export default function AdminAppointments() {
   const handleWalkInCreated = (created: AdminAppointment[]) => {
     setAppointments((prev) => [...created, ...prev]);
     setShowWalkInModal(false);
+    showToast(`Đã tạo lịch tại quầy cho ${created.length} thú cưng`);
   };
 
   const handleAssignDoctor = async (
@@ -177,11 +178,20 @@ export default function AdminAppointments() {
         const updatedMap = new Map(updatedList.map((a) => [a.id, a]));
         return prev.map((a) => updatedMap.get(a.id) ?? a);
       });
-    } catch (err) {
-      if (err instanceof Error) {
-        setErrorMessage(err.message);
+      if (value === '') {
+        showToast('Đã bỏ phân công bác sĩ');
       } else {
-        setErrorMessage('Không thể phân công bác sĩ. Thử lại.');
+        showToast('Đã phân công bác sĩ');
+      }
+    } catch (err) {
+      if (value === '') {
+        // API bỏ phân công không trả lý do cụ thể
+        showToast('Không thể bỏ phân công bác sĩ, vui lòng thử lại', 'error');
+      } else if (err instanceof Error) {
+        // Lý do từ backend, VD: bác sĩ trùng giờ
+        showToast(err.message, 'error');
+      } else {
+        showToast('Không thể phân công bác sĩ, vui lòng thử lại', 'error');
       }
     }
   };
@@ -196,11 +206,13 @@ export default function AdminAppointments() {
         const updatedMap = new Map(updatedList.map((a) => [a.id, a]));
         return prev.map((a) => updatedMap.get(a.id) ?? a);
       });
+      showToast('Đã cập nhật trạng thái lịch khám');
     } catch (err) {
       if (err instanceof Error) {
-        setErrorMessage(err.message);
+        // Lý do từ backend, VD: khôi phục lịch đã hủy nhưng slot đầy
+        showToast(err.message, 'error');
       } else {
-        setErrorMessage('Không thể cập nhật trạng thái. Thử lại.');
+        showToast('Không thể cập nhật trạng thái, vui lòng thử lại', 'error');
       }
     }
   };
@@ -257,16 +269,6 @@ export default function AdminAppointments() {
           onCreated={handleWalkInCreated}
         />
       )}
-
-      <ConfirmModal
-        open={errorMessage !== null}
-        title="Không thể thực hiện"
-        message={errorMessage}
-        confirmLabel="Đóng"
-        cancelLabel={null}
-        onConfirm={() => setErrorMessage(null)}
-        onCancel={() => setErrorMessage(null)}
-      />
 
       {/* Filter pills */}
       <div className="flex gap-2 flex-wrap">
