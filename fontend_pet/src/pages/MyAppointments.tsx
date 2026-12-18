@@ -82,6 +82,7 @@ interface BookingGroup {
   totalPrice: number;
   pets: { name: string; species: string; imageUrl: string }[];
   firstAppointmentId: number;
+  createdAt: string;
 }
 
 export default function MyAppointments() {
@@ -199,15 +200,17 @@ export default function MyAppointments() {
         totalPrice,
         pets,
         firstAppointmentId: first.id,
+        createdAt: first.createdAt,
       };
     });
 
-    // Sort lịch khám mới nhất lên đầu
-    groups.sort((a, b) =>
-      `${b.appointmentDate} ${b.appointmentTime}`.localeCompare(
-        `${a.appointmentDate} ${a.appointmentTime}`
-      )
-    );
+    // Lịch đặt gần nhất lên đầu (theo thời điểm tạo lịch, không theo ngày khám)
+    groups.sort((a, b) => {
+      const byCreatedAt = (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+      if (byCreatedAt !== 0) return byCreatedAt;
+      // Cùng thời điểm tạo (hoặc thiếu dữ liệu) → lịch có id lớn hơn là lịch tạo sau
+      return b.firstAppointmentId - a.firstAppointmentId;
+    });
     return groups;
   }, [appointments]);
 
